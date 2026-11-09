@@ -1,0 +1,15 @@
+# systemd unit for a Linux VPS:  sudo cp deploy/tradebot.service /etc/systemd/system/
+# then: sudo systemctl daemon-reload && sudo systemctl enable --now tradebot
+[Unit]
+Description=tradebot
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/tradebot
+EnvironmentFile=/opt/tradebot/.env
+ExecStart=/usr/bin/python3 -m tradebot live --symbols SPY,QQQ --interval 300
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+services:
+  tradebot:
+    build: ..
+    env_file: ../.env
+    restart: unless-stopped        # keeps it running 24/7, restarts after crashes/reboots
+    command: ["live", "--symbols", "SPY,QQQ", "--interval", "300"]
+    volumes:
+      - ./state:/app/state
