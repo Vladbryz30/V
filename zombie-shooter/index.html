@@ -9,7 +9,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#0c1c22;color:var(--cream);font:500 17px/1.45 'Barlow Semi Condensed','Arial Narrow',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas{outline:0;touch-action:none;position:fixed;inset:0;width:100%;height:100%;display:block}
 body.play canvas{cursor:none}
 [hidden]{display:none!important}
 h1,h2,.big{font-family:'Bowlby One',Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
@@ -36,6 +36,10 @@ button:focus-visible{outline:3px solid var(--corn);outline-offset:3px}
 #boss i{display:block;height:100%;background:var(--red)}
 #btns{position:fixed;right:14px;top:74px;display:flex;gap:8px}
 #btns button,#tb button{background:#000a;border-radius:4px;padding:0 14px}
+#pad{position:fixed;left:16px;bottom:112px;display:grid;grid-template-columns:repeat(3,56px);gap:6px}
+#pad span{grid-column:1/-1;width:180px;font-weight:700;text-shadow:0 2px 0 #0008}
+#pad button{background:#ffcf4d;color:#1b1716;border-radius:6px;min-height:52px;touch-action:none}
+#pad [data-k=KeyW]{grid-column:2}#pad [data-k=KeyA]{grid-column:1}
 #tb{position:fixed;right:14px;top:128px;display:grid;gap:10px}
 #tb button{min-height:54px;width:92px}
 
@@ -64,7 +68,7 @@ dt{font-weight:700}dd{margin:0}
 @media(max-width:600px){#cards{grid-template-columns:1fr}#cards button{display:grid;grid-template-columns:52px 1fr;gap:0 12px}#cards svg{width:52px;height:52px;grid-row:span 2}.sign{padding:16px}#boss{bottom:104px;width:70vw}#score{font-size:24px}}
 @media(max-height:560px){dl{font-size:14px;margin-top:10px}.sign{padding:14px 18px}.sign h1{font-size:36px}}
 </style></head><body>
-<canvas id="c" aria-label="Game view"></canvas>
+<canvas id="c" tabindex="-1" aria-label="Game view"></canvas>
 
 <div id="hud" hidden>
   <div id="tl"><span id="hpt"></span><div id="hp"><i></i></div><div id="dash"><i></i></div></div>
@@ -73,6 +77,7 @@ dt{font-weight:700}dd{margin:0}
   <div id="boss" hidden>The Usher<b><i></i></b></div>
 </div>
 <div id="btns" hidden><button id="mute">Sound on</button><button id="pauseB">Pause</button></div>
+<div id="pad" hidden><span>Walk: WASD, arrow keys, or hold these</span><button data-k="KeyW" aria-label="Walk up">▲</button><button data-k="KeyA" aria-label="Walk left">◀</button><button data-k="KeyS" aria-label="Walk down">▼</button><button data-k="KeyD" aria-label="Walk right">▶</button></div>
 <div id="tb" hidden><button id="tDash">Dash</button><button id="tNade">Grenade</button><button id="tSwap">Swap</button></div>
 
 <div class="over" id="menu"><div class="sign">
@@ -135,7 +140,7 @@ const PERKS=[
  ['Care package','+3 grenades and full ammo',p=>{p.nades+=3;p.own.forEach((o,i)=>{if(o&&i)o.res=Math.max(o.res,GUNS[i].res)})},'<rect x="8" y="18" width="48" height="38" fill="#c98a3c"/><path d="M8 18h48v9H8z" fill="#9a6324"/><path d="M27 18h10v38H27z" fill="#fff3d1"/>']];
 
 /* ---------- state ---------- */
-let state='menu', demo=true, S, P, save=null, best=0, muted=false, touch=matchMedia('(pointer: coarse)').matches;
+let state='menu', walked=false, demo=true, S, P, save=null, best=0, muted=false, touch=matchMedia('(pointer: coarse)').matches;
 try{best=+localStorage.getItem('deadreel.best')||0;muted=localStorage.getItem('deadreel.mute')==='1'}catch{}
 const keys={}, mouse={x:0,y:0,down:false}, sticks={};
 let rects=[], cars=[], blocked=new Uint8Array(GW*GH), dist=new Int16Array(GW*GH), fieldT=0;
@@ -233,10 +238,10 @@ function toMenu(){demo=true;save=null;reset();P.own=[{mag:12,res:-1},{mag:6,res:
 function go(s){
   state=s;if(s!=='play'){mouse.down=false;for(const k in sticks)delete sticks[k];for(const k in keys)keys[k]=false}
   $('menu').hidden=s!=='menu';$('shop').hidden=s!=='shop';$('pause').hidden=s!=='pause';$('end').hidden=s!=='over';
-  $('hud').hidden=s==='menu';$('btns').hidden=s!=='play';$('tb').hidden=s!=='play'||!touch;$('keys').hidden=touch;$('touch').hidden=!touch;
+  $('hud').hidden=s==='menu';$('btns').hidden=s!=='play';$('tb').hidden=s!=='play'||!touch;$('pad').hidden=s!=='play'||touch||walked;$('keys').hidden=touch;$('touch').hidden=!touch;
   document.body.className=s==='play'?'play':'';
   $('best').textContent=best?'Best score: '+best.toLocaleString():'';
-  const f={menu:'start',pause:'resume',over:'again'}[s];if(f)$(f).focus({preventScroll:true});else document.activeElement?.blur();
+  const f={menu:'start',pause:'resume',over:'again'}[s];if(f)$(f).focus({preventScroll:true});else if(s==='play')cv.focus({preventScroll:true});else document.activeElement?.blur();
 }
 function openShop(){
   P.hp=Math.min(P.max,P.hp+15);
@@ -494,6 +499,7 @@ function draw(dt){
   const low=P.hp/P.max<.3?.22:0,h=Math.max(P.hurt>0?P.hurt:0,low);if(h>0){const q=g.createRadialGradient(view.w/2,view.h/2,Math.min(view.w,view.h)*.35,view.w/2,view.h/2,hyp(view.w,view.h)*.55);q.addColorStop(0,'rgba(217,50,46,0)');q.addColorStop(1,`rgba(217,50,46,${Math.min(.7,h*1.8)})`);g.fillStyle=q;g.fillRect(0,0,view.w,view.h)}
   if(S.bannerT>0){g.globalAlpha=Math.min(1,S.bannerT*2);g.fillStyle='#fff3d1';g.strokeStyle='#1b1716';g.lineWidth=10;g.lineJoin='round';g.font=`${Math.min(80,view.w*.14)}px "Bowlby One",Impact,sans-serif`;g.strokeText(S.banner,view.w/2,view.h*.32);g.fillText(S.banner,view.w/2,view.h*.32);g.globalAlpha=1}
   if(state!=='play')return;
+  if(touch){const a=Object.values(sticks),y=view.h-170;g.font='700 17px "Barlow Semi Condensed",sans-serif';for(const [l,x,t] of [[true,80,'Walk'],[false,view.w-80,'Shoot']])if(!a.some(q=>q.left===l)){g.strokeStyle='#fff3d177';g.lineWidth=3;g.beginPath();g.arc(x,y,46,0,TAU);g.stroke();g.fillStyle='#fff3d1cc';g.fillText(t,x,y+6)}}
   if(touch)for(const k in sticks){const t=sticks[k],dx=t.x-t.ox,dy=t.y-t.oy,l=Math.max(1,hyp(dx,dy)/46);g.strokeStyle='#fff3d188';g.lineWidth=3;g.beginPath();g.arc(t.ox,t.oy,46,0,TAU);g.stroke();g.fillStyle='#fff3d1aa';g.beginPath();g.arc(t.ox+dx/l,t.oy+dy/l,20,0,TAU);g.fill()}
   else{g.strokeStyle='#fff3d1';g.lineWidth=2.5;const {x,y}=mouse;g.beginPath();for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(x+a*7,y+b*7);g.lineTo(x+a*15,y+b*15)}g.stroke();
     if(P.rel>0){g.strokeStyle='#ffcf4d';g.lineWidth=4;g.beginPath();g.arc(x,y,21,-1.57,-1.57+TAU*(1-P.rel/(GUNS[P.gun].reload*P.reload)));g.stroke()}}
@@ -512,19 +518,23 @@ let prev=0;
 function loop(t){const dt=Math.min(.033,(t-prev)/1000||0);prev=t;if(state==='play'||state==='menu')step(dt);draw(dt);hud();requestAnimationFrame(loop)}
 
 /* ---------- events ---------- */
-const setTouch=v=>{if(touch!==v){touch=v;$('tb').hidden=!v||state!=='play';$('keys').hidden=v;$('touch').hidden=!v}};
+const setTouch=v=>{if(touch!==v){touch=v;$('tb').hidden=!v||state!=='play';$('pad').hidden=v||walked||state!=='play';$('keys').hidden=v;$('touch').hidden=!v}};
 addEventListener('resize',size);
-addEventListener('keydown',e=>{
+// some on-screen and remote keyboards send no physical code, so fall back to the letter (Latin or Cyrillic)
+const LETTER={w:'W',a:'A',s:'S',d:'D',r:'R',g:'G',q:'Q',m:'M',p:'P','ц':'W','ф':'A','ы':'S','в':'D','к':'R','п':'G','й':'Q','ь':'M','з':'P'};
+const codeOf=e=>{if(e.code&&e.code!=='Unidentified')return e.code;const k=e.key||'';return k===' '?'Space':/^[1-4]$/.test(k)?'Digit'+k:LETTER[k.toLowerCase()]?'Key'+LETTER[k.toLowerCase()]:k};
+const WALK=/^(Key[WASD]|Arrow)/;
+addEventListener('keydown',e=>{const code=codeOf(e);
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.code==='KeyM'&&!e.repeat)toggleMute();
-  if(e.code==='Escape'||e.code==='KeyP'){if(e.repeat)return;if(state==='play')go('pause');else if(state==='pause')go('play');return}
-  if(state==='shop'){const m=/^(?:Digit|Numpad)([123])$/.exec(e.code);if(m&&!e.repeat)$('card'+(m[1]-1)).click();return}
+  if(code==='KeyM'&&!e.repeat)toggleMute();
+  if(code==='Escape'||code==='KeyP'){if(e.repeat)return;if(state==='play')go('pause');else if(state==='pause')go('play');return}
+  if(state==='shop'){const m=/^(?:Digit|Numpad)([123])$/.exec(code);if(m&&!e.repeat)$('card'+(m[1]-1)).click();return}
   if(state!=='play')return;
-  setTouch(false);if(/^(Arrow|Space|Tab)/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-  if(e.code==='Space')dash();if(e.code==='KeyG')nade();if(e.code==='KeyR')reload();if(e.code==='KeyQ')cycle(1);
-  const d=/^Digit([1-4])$/.exec(e.code);if(d)swap(d[1]-1);
+  setTouch(false);if(/^(Arrow|Space|Tab)/.test(code))e.preventDefault();keys[code]=true;if(WALK.test(code)&&!walked){walked=true;$('pad').hidden=true}if(e.repeat)return;
+  if(code==='Space')dash();if(code==='KeyG')nade();if(code==='KeyR')reload();if(code==='KeyQ')cycle(1);
+  const d=/^Digit([1-4])$/.exec(code);if(d)swap(d[1]-1);
 });
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',e=>keys[codeOf(e)]=false);
 addEventListener('blur',()=>{if(state==='play')go('pause')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')go('pause')});
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -544,6 +554,8 @@ $('mute').textContent=muted?'Sound off':'Sound on';
 $('mute').onclick=e=>{toggleMute();e.target.blur()};$('pauseB').onclick=()=>go('pause');$('resume').onclick=()=>{audio();go('play')};
 $('start').onclick=$('again').onclick=newGame;$('quit').onclick=$('toMenu').onclick=toMenu;
 for(const [id,f] of [['tDash',dash],['tNade',nade],['tSwap',()=>cycle(1)]])$(id).addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')f()});
+
+for(const q of document.querySelectorAll('#pad button')){const k=q.dataset.k;q.addEventListener('pointerdown',e=>{e.preventDefault();q.setPointerCapture(e.pointerId);keys[k]=true});for(const n of ['pointerup','pointercancel','lostpointercapture'])q.addEventListener(n,()=>keys[k]=false)}
 
 /* ---------- boot; a republish resumes from the start of the current reel ---------- */
 function boot(d){
