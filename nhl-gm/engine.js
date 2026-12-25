@@ -259,8 +259,18 @@ function newDraftClass(data){
     const pos=r?r[1]:pick(['C','L','R','D','D','C','L','R','D','G']),pt=clamp(gauss(tal,2.4+i*.022),55,98),ov=clamp(pt-gauss(20,2.6)+(i<3?6:i<10?3:0),45,76);
     const p=genPlayer(pos,ov,18);p.pt=Math.round(Math.max(pt,ov));p.s='D';if(r){p.n=r[0];p.f=0}p.fog=Math.round(gauss(0,4.2)*10)/10;p.fw=5;G.cls.push(p.id)}
   G.cls.sort((a,b)=>seen(P(b))-seen(P(a)))}
-const seen=p=>p.pt+(p.fog||0); // what scouts report
-function scoutP(id){const p=P(id);if(G.scout<1||!p||p.fw<=1)return false;G.scout--;p.fog=Math.round(p.fog*.4*10)/10;p.fw=p.fw>3?2.5:1;return true}
+// What your scouts report. Your own players are well known; everyone else is a guess until you send a scout.
+const known=p=>p.s!=='D'&&(p.t===G.me||p.sk===G.year);
+const seen=p=>p.s==='D'?p.pt+(p.fog||0):p.a>=27?ovr(p):known(p)?p.pt:Math.max(ovr(p),p.pt+Math.round((hash(p.id,G.year)-.5)*9));
+const spread=p=>p.s==='D'?p.fw:known(p)?1.5:4.5;
+const scouted=p=>p.s==='D'?p.fw<=1:known(p);
+function path(p,top){let o=ovr(p);const out=[[p.a,o]];for(let a=p.a+1;a<=28;a++){if(a<=27)o+=Math.max(0,top-o)*lerp(a,[[19,.2],[21,.3],[23,.34],[26,.4]]);out.push([a,o])}return out}
+const ROLE={F:[[92,'Superstar'],[87,'First-line star'],[82,'First-line forward'],[77,'Second-line forward'],[72,'Third-line forward'],[68,'Fourth-line forward']],D:[[91,'Norris Trophy contender'],[86,'Number one defenseman'],[81,'Top-pair defenseman'],[76,'Second-pair defenseman'],[70,'Third-pair defenseman']],G:[[89,'Elite starter'],[83,'Number one goalie'],[78,'Shares the net'],[72,'Backup goalie']]};
+const role=(p,v)=>(ROLE[grp(p)].find(r=>v>=r[0])||[0,'Minor leaguer'])[1];
+function report(p){const s=seen(p),w=spread(p),o=ovr(p),lo=Math.max(o,Math.round(s-w)),hi=Math.max(o,Math.min(99,Math.round(s+w))),i=G.cls.indexOf(p.id);let slot=null;
+  if(i>=0){const r=G.cls.map(P).sort((a,b)=>seen(b)-seen(a)).indexOf(p)+1,d=Math.max(1,Math.round(r*.3));slot=[Math.max(1,r-d),r+d]}
+  return {lo,hi,best:role(p,hi),likely:role(p,Math.max(o,s-1)),low:path(p,lo),high:path(p,hi),slot,done:scouted(p)}}
+function scoutP(id){const p=P(id);if(G.scout<1||!p||scouted(p))return false;G.scout--;if(p.s!=='D'){p.sk=G.year;return true}p.fog=Math.round(p.fog*.4*10)/10;p.fw=p.fw>3?2.5:1;return true}
 function startDraft(){
   if(G.phase!=='done')return;const out=G.reg.slice().reverse().filter(t=>!G.poin.includes(t));
   const W=[18.5,13.5,11.5,9.5,8.5,7.5,6.5,6,5,3.5,3,2.5,2,1.5,.5,.5];let ord=out.slice(),won=[];
@@ -311,7 +321,7 @@ function endResign(){ // AI clubs settle their own players, contracts roll over,
     if(--p.c.y<=0){if(p.nx){p.c=Object.assign({},p.nx);delete p.nx;p.el=0}else{if(p.t===G.me)lost.push(p.n);p.was=p.t;release(p)}}}
   for(const T of G.tm)T.dead=T.dead.filter(d=>--d.y>0);
   G.year++;progress();G.phase='fa';G.fad=0;G.bids={};if(lost.length)news(`Leaving as free agents: ${lost.join(', ')}.`,[G.me],1);
-  for(let t=0;t<NT;t++)dirty(t);rankTeams();news(`Free agency opens. The salary cap is $${cap()}M.`,[],1)}
+  for(let t=0;t<NT;t++)dirty(t);rankTeams();news(`The salary cap rises from $${capOf(G.year-1)[0]}M to $${cap()}M. Free agency opens.`,[],1)}
 function nextCommit(t){let s=0;for(const p of team(t))if(p.c){if(p.nx)s+=p.nx.a;else if(p.c.y>1&&(ovr(p)>=67||p.c.a>1.3))s+=hit(p)}for(const d of G.tm[t].dead)if(d.y>1)s+=d.a;return s}
 function progress(){
   const gone=[];for(const p of G.ps){p.a++;p.pat=0;p.inj=0;if(p.s==='IR')p.s='A';const dev=p.t>=0?G.tm[p.t].coach.dev:.9,o=ovr(p);let dl;
@@ -395,12 +405,35 @@ function offerUser(){if(!tradeOpen()||G.offers.length>=4)return;const t=ri(0,31)
 function answer(id,yes){const o=G.offers.find(o=>o.id===id);G.offers=G.offers.filter(x=>x!==o);if(!o||!yes)return [1,'Offer declined.'];const e=legal(G.me,o.t,o.a,o.b);if(e)return [0,e];exec(G.me,o.t,o.a,o.b);return [1,`Trade completed with ${name(o.t)}.`]}
 function aiTrade(){for(let n=0;n<6;n++){const a=ri(0,31),b=ri(0,31);if(a===b||a===G.me||b===G.me)continue;const l=nhl(a).filter(p=>!p.nx&&tv(p,b)>6&&(G.tm[a].mode<0?p.a>=27:p.a>=24)&&tv(p,b)<75);if(!l.length)continue;const p=pick(l),g=[{p:p.id}],r=pack(b,tv(p,a)*1.05,a);if(!r||tv(p,b)*1.1<bundle(r,b))continue;if(legal(a,b,g,r))continue;exec(a,b,g,r);return true}return false}
 
+/* ---------- cap fixer: works on the real state, hands back the result as a plan, then puts everything back ---------- */
+function fixCap(){
+  const before=JSON.stringify(G),me=G.me,start=space(me),steps=[];autoRoster(me);if(space(me)>start+.01)steps.push('Swap costly depth players with cheaper farm players.');
+  for(let n=0;n<9&&space(me)<0;n++){
+    const own=team(me).filter(p=>p.c&&!p.nx&&p.c.x!==2&&hit(p)>1.5&&!(p.inj&&p.s==='IR'));if(!own.length)break;
+    let did=false; // cheapest set of one, two or three players whose salaries (less a minimum-wage replacement) clear the overage
+    const min=minOf(yr()),need=-space(me)+.05,cost=p=>Math.pow(Math.max(0,ovr(p)-68),1.6)+Math.max(0,p.pt-ovr(p))*2+9,net=p=>(p.s==='A'?hit(p)-bury():hit(p)-min),can=p=>!tradeOpen()||TEAMS.some(t=>t.i!==me&&!blocks(p,t.i)&&space(t.i)>hit(p));
+    const l=own.filter(p=>net(p)>.5&&can(p)),sets=[];for(let a=0;a<l.length;a++){sets.push([l[a]]);for(let b=a+1;b<l.length;b++){sets.push([l[a],l[b]]);for(let c=b+1;c<l.length;c++)sets.push([l[a],l[b],l[c]])}}
+    const val=x=>x.reduce((s,p)=>s+cost(p),0),big=sets.filter(x=>x.reduce((s,p)=>s+net(p),0)>=need).sort((a,b)=>val(a)-val(b))[0];
+    const order1=[...(big||[]).sort((a,b)=>net(b)-net(a)),...l.slice().sort((a,b)=>cost(a)/net(a)-cost(b)/net(b))];
+    for(const p of order1){
+      const to=shuffle(TEAMS.map(t=>t.i)).filter(t=>t!==me&&space(t)>hit(p)+.1).sort((a,b)=>tv(p,b)-tv(p,a));
+      if(tradeOpen()){for(const t of to){const give=[{p:p.id}];let get=[];if(blocks(p,t))continue;
+          if(tv(p,t)<=0){const k=G.picks.filter(k=>k.t===me&&k.r>1).map(k=>({k:k.id})).sort((a,b)=>av(a,t)-av(b,t)).find(k=>judge(t,[...give,k],[]).ok);if(!k)continue;give.push(k)}
+          else{const ks=[...G.picks.filter(k=>k.t===t).map(k=>({k:k.id})),...team(t).filter(q=>q.s==='A'&&q.c&&!q.nx&&q.a<=23&&hit(q)<1.1).map(q=>({p:q.id}))].sort((a,b)=>av(b,t)-av(a,t)),most=tv(p,t)>70?4:tv(p,t)>35?3:2;for(const k of ks)if(get.length<most&&judge(t,give,[...get,k]).ok)get.push(k)}
+          if(legal(me,t,give,get))continue;const nm=l=>l.map(x=>x.p?P(x.p).n:'a '+pkName(pk(x.k))+' pick').join(' and ');
+          steps.push(`Trade ${nm(give)} ($${hit(p).toFixed(2)}M) to ${name(t)}${get.length?' for '+nm(get):' for cap relief'}.`);exec(me,t,give,get);did=true;break}}
+      else if(to.length){const t=to[0];steps.push(`Put ${p.n} ($${hit(p).toFixed(2)}M) on waivers, where ${name(t)} claim the contract. You get nothing back.`);p.t=t;p.s='A';news(`${name(t)} claim ${p.n} off waivers from ${TEAMS[me].nick}.`,[t,me],1);autoRoster(t);did=true}
+      if(did)break}
+    if(!did&&(G.phase==='fa'||G.phase==='resign')){const p=own.filter(p=>!p.inj&&buyout(p).left>0).sort((a,b)=>cost(a)/hit(a)-cost(b)/hit(b))[0];if(p){const b=buyout(p);steps.push(`Buy out ${p.n}: $${b.a.toFixed(2)}M a year for ${b.y} years.`);did=!doBuyout(p)}}
+    if(!did)break;autoRoster(me)}
+  const ok=space(me)>=0,out={ok,steps,space:space(me),after:JSON.stringify(G)};load(JSON.parse(before));return out}
+
 /* ---------- staff and jobs ---------- */
 function coachPool(){if(!G.cp||G.cpy!==G.year){G.cp=Array.from({length:6},mkCoach);G.cpy=G.year}return G.cp}
 function hire(i){const c=coachPool().splice(i,1)[0];news(`${name(G.me)} fire ${G.tm[G.me].coach.n} and hire ${c.n}.`,[G.me],1);G.tm[G.me].coach=c;G.own=clamp(G.own-3,0,100);dirty(G.me)}
 function switchTeam(t){G.tm[G.me].manual=0;G.tm[G.me].want=null;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
 function load(s){G=s;byId=new Map(G.ps.map(p=>[p.id,p]));return G}
 
-const E={cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
+const E={fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
 if(typeof module!=='undefined')module.exports=E;else root.E=E;
 })(typeof window!=='undefined'?window:globalThis);
