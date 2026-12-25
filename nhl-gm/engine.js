@@ -77,6 +77,7 @@ function bestLines(t){
   return {f,d:[0,1,2,3,4,5].map(i=>d[i]?d[i].id:0),g:[g[0]?g[0].id:0,(g[1]||g[0]||{id:0}).id]}}
 function setLines(t){ // fills holes in a hand-made lineup, or rebuilds
   const T=G.tm[t];if(t!==G.me||!T.manual||!T.ln)return T.ln=bestLines(t);
+  if(T.want){const w=T.want,s=new Set();T.ln={};for(const k of ['f','d','g'])T.ln[k]=w[k].map(id=>s.has(id)?0:(s.add(id),id))} // injured regulars get their spot back
   const ok=id=>{const p=P(id);return p&&p.t===t&&p.s==='N'&&!p.inj},b=bestLines(t);
   for(const k of ['f','d','g']){const L=T.ln[k];for(let i=0;i<L.length;i++)if(!ok(L[i]))L[i]=0;
     const used=new Set([...T.ln.f,...T.ln.d]);let bench=nhl(t).filter(p=>!p.inj&&!used.has(p.id)&&(k==='f'?isF(p):k==='d'?p.p==='D':p.p==='G')).sort((x,y)=>ovr(y)-ovr(x));
@@ -397,7 +398,7 @@ function aiTrade(){for(let n=0;n<6;n++){const a=ri(0,31),b=ri(0,31);if(a===b||a=
 /* ---------- staff and jobs ---------- */
 function coachPool(){if(!G.cp||G.cpy!==G.year){G.cp=Array.from({length:6},mkCoach);G.cpy=G.year}return G.cp}
 function hire(i){const c=coachPool().splice(i,1)[0];news(`${name(G.me)} fire ${G.tm[G.me].coach.n} and hire ${c.n}.`,[G.me],1);G.tm[G.me].coach=c;G.own=clamp(G.own-3,0,100);dirty(G.me)}
-function switchTeam(t){G.tm[G.me].manual=0;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
+function switchTeam(t){G.tm[G.me].manual=0;G.tm[G.me].want=null;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
 function load(s){G=s;byId=new Map(G.ps.map(p=>[p.id,p]));return G}
 
 const E={cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};

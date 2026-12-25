@@ -3,11 +3,12 @@ const $=i=>document.getElementById(i), T=E.TEAMS, DATA=window.NHL_DATA||null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const m=(x,d=2)=>'$'+x.toFixed(d)+'M', plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const KEY='frontoffice.save';
-let view='office', sub={team:'main',roster:'lines',league:'standings'}, sel=null, sort={}, tr={t:null,a:[],b:[]}, fpos='', q='', tview=null, started=false, cont=null, toastT;
+let view='office', sub={team:'lines',roster:'lines',league:'standings'}, sel=null, sort={}, tr={t:null,a:[],b:[]}, fpos='', q='', tview=null, started=false, cont=null, toastT;
 const G=()=>E.G;
 // simple mode (the default): the assistant GM runs lines, call-ups and injured reserve, and screens show less
 let easy=true;try{easy=localStorage.getItem('frontoffice.full')!=='1'}catch{}
-function tidy(){const g=G();if(easy&&started&&!g.fired&&(g.phase==='reg'||playing())){g.tm[g.me].manual=0;E.autoRoster(g.me)}}
+function tidy(){const g=G();if(easy&&started&&!g.fired&&(g.phase==='reg'||playing()))E.autoRoster(g.me)}
+const autoLines=()=>{const M=G().tm[G().me];M.manual=0;M.want=null};
 const oc=v=>`<span class="o o${v>=90?9:v>=80?8:v>=70?7:6}">${v}</span>`;
 const grade=v=>v>=90?'A+':v>=86?'A':v>=82?'B+':v>=78?'B':v>=73?'C+':v>=69?'C':'D';
 const pot=p=>p.a>=27?'–':grade(p.pt);
@@ -110,7 +111,7 @@ office(){const g=G(),M=g.tm[g.me];const div=E.order(t=>t.div===T[g.me].div);
   <div><section><h2>Owner</h2><p>This season's goal: <b>${g.goal[0].toLowerCase()}</b>.</p><div class="bar" role="img" aria-label="Owner trust ${Math.round(g.own)} percent"><i style="width:${g.own}%"></i></div><p class="mut" style="margin-top:6px">Trust is ${Math.round(g.own)}%. Below 18% at season's end, you're fired.</p></section>
   <section><h2>${T[g.me].div} Division</h2>${stand(div)}</section>
   ${easy?'':`<section><h2>Coach</h2><p><b>${esc(M.coach.n)}</b>: ${coachTxt(M.coach)}</p><button data-act="coach">Look at other coaches</button></section>`}<section><h2>${easy?'Simple mode':'Full mode'}</h2><p>${easy?'Your assistant sets the lines, calls players up and handles injuries.':'You control lines, waivers, injured reserve, scouting and coaches.'}</p><button data-act="mode">${easy?'Switch to full control':'Switch to simple mode'}</button></section></div></div>`},
-roster(){const g=G(),l=E.team(g.me).filter(p=>p.c);if(easy){const f=sub.team==='farm',rows=sub.team==='need'?l.filter(p=>p.c.y===1&&E.ovr(p)>=70):l.filter(p=>f?p.s==='A':p.s!=='A');return tabs('team',[['main','Players'],['farm','Prospects'],['need','Expiring contracts']])+`<p>Tap a player to ${sub.team==='need'?'offer a new contract':'see more, extend or shop them'}. ${m(E.capUsed(g.me))} of the ${m(E.cap(),1)} salary cap is used.</p>`+table('easy'+sub.team,[C.name,C.pos,C.age,C.ovr,C.pot,C.stat,C.hit,C.yrs,{h:'Status',c:'l',r:p=>p.nx?'<span class="good">Extended</span>':status(p)}],rows,{sort:[3,-1],max:f?20:60})}
+roster(){const g=G(),l=E.team(g.me).filter(p=>p.c);if(easy){const f=sub.team==='farm',rows=sub.team==='need'?l.filter(p=>p.c.y===1&&E.ovr(p)>=70):l.filter(p=>f?p.s==='A':p.s!=='A');const h=tabs('team',[['lines','Lineup'],['main','All players'],['farm','Prospects'],['need','Expiring contracts']]);if(sub.team==='lines')return h+lines();return h+`<p>Tap a player to ${sub.team==='need'?'offer a new contract':'see more, extend or shop them'}. ${m(E.capUsed(g.me))} of the ${m(E.cap(),1)} salary cap is used.</p>`+table('easy'+sub.team,[C.name,C.pos,C.age,C.ovr,C.pot,C.stat,C.hit,C.yrs,{h:'Status',c:'l',r:p=>p.nx?'<span class="good">Extended</span>':status(p)}],rows,{sort:[3,-1],max:f?20:60})}
   let h=tabs('roster',[['lines','Lines'],['nhl','Active roster'],['farm','Farm and prospects'],['money','Cap sheet']]);
   if(sub.roster==='lines')return h+lines();
   if(sub.roster==='money'){const d=g.tm[g.me].dead.filter(d=>d.y>0),used=E.capUsed(g.me);return h+`<h2>${m(used)} of ${m(E.cap(),1)} used</h2><div class="bar" style="margin-bottom:10px"><i style="width:${Math.min(100,used/E.cap()*100)}%"></i></div><p>Salaries of players on injured reserve don't count. Farm players count only for the part above ${m(E.bury())}. You have ${E.contracts(g.me)} of 50 contracts.</p>
@@ -148,13 +149,13 @@ function assets(t,k){const has=x=>tr[k].some(y=>x.p?y.p===x.p:y.k===x.k),ps=E.te
   return `<div class="assets">${ps.map(p=>`<label><input type="checkbox" id="x${k}${p.id}" data-as="${k}:p:${p.id}" ${has({p:p.id})?'checked':''}><span>${esc(p.n)}<small>${p.p}, ${p.a}, ${m(E.hit(p))} × ${p.c.y}${E.blocks(p,to)?', won’t accept a move here':''}</small></span><span title="Potential">${pot(p)}</span>${oc(E.ovr(p))}</label>`).join('')}${G().picks.filter(x=>x.t===t&&(!easy||x.r<4||has({k:x.id}))).sort((a,b)=>a.y-b.y||a.r-b.r).map(x=>`<label><input type="checkbox" id="x${k}k${x.id}" data-as="${k}:k:${x.id}" ${has({k:x.id})?'checked':''}><span>${esc(E.pkName(x))} pick</span></label>`).join('')}</div>`}
 function lines(){const g=G(),L=E.setLines(g.me),s=(k,i,tag)=>{const p=E.P(L[k][i]);return `<button class="slot ${sel&&sel.k===k&&sel.i===i?'on':''}" data-act="slot:${k}:${i}"><span>${tag} ${p?esc(p.n.split(' ').slice(1).join(' ')||p.n):'Empty'}</span>${p?oc(E.ovr(p)):''}</button>`};
   const used=new Set([...L.f,...L.d,...L.g]),b=E.nhl(g.me).filter(p=>!used.has(p.id)),r=E.rate(g.me);
-  return `<p>Tap a spot, then another spot or an extra player to swap them. Top lines play more. A winger at centre plays worse there.</p><div class="rink">${ICE}<div class="lines">${[0,1,2,3].map(i=>`<div class="ln">${s('f',i*3,'LW')}${s('f',i*3+1,'C')}${s('f',i*3+2,'RW')}</div>`).join('')}<div style="height:6px"></div>${[0,1,2].map(i=>`<div class="ln two">${s('d',i*2,'LD')}${s('d',i*2+1,'RD')}</div>`).join('')}<div style="height:6px"></div><div class="ln two">${s('g',0,'G1')}${s('g',1,'G2')}</div></div></div>
+  return `<p>Tap a spot, then another spot or an extra player to swap them. Top lines play more.${easy?g.tm[g.me].manual?' These are your lines. The assistant only fills in for injuries, and new players start as extras.':' The assistant picks the best lineup until you change it.':' A winger at centre plays worse there.'}</p><div class="rink">${ICE}<div class="lines">${[0,1,2,3].map(i=>`<div class="ln">${s('f',i*3,'LW')}${s('f',i*3+1,'C')}${s('f',i*3+2,'RW')}</div>`).join('')}<div style="height:6px"></div>${[0,1,2].map(i=>`<div class="ln two">${s('d',i*2,'LD')}${s('d',i*2+1,'RD')}</div>`).join('')}<div style="height:6px"></div><div class="ln two">${s('g',0,'G1')}${s('g',1,'G2')}</div></div></div>
   <div class="row" style="margin-top:14px"><b>Extras:</b>${b.map(p=>`<button class="slot" data-act="slot:x:${p.id}" ${p.inj?'disabled':''}><span>${p.p} ${esc(p.n)}${p.inj?', hurt':''}</span>${oc(E.ovr(p))}</button>`).join('')||'none'}</div>
-  <div class="row"><button class="go" data-act="best">Use the best lineup</button><button data-act="auto">Let the assistant GM set the whole roster</button></div>
+  <div class="row"><button class="go" data-act="best">Use the best lineup</button>${easy?'':'<button data-act="auto">Let the assistant GM set the whole roster</button>'}</div>
   <div class="kv"><div><b>${r.off.toFixed(1)}</b>Team offense</div><div><b>${r.def.toFixed(1)}</b>Team defense</div><div><b>${Math.round(r.g)}</b>Goaltending</div><div><b>${ord(E.TEAMS.map(t=>E.power(t.i)).filter(x=>x>E.power(g.me)).length+1)}</b>Strength in the league</div></div>`}
 function slot(k,i){const g=G(),L=E.setLines(g.me);if(!sel){sel={k,i};return}const a=sel;sel=null;if(a.k===k&&a.i===i)return;if(a.k==='x'&&k==='x')return;
   const get=s=>s.k==='x'?s.i:L[s.k][s.i],set=(s,v)=>{if(s.k!=='x')L[s.k][s.i]=v},b={k,i},pa=E.P(get(a)),pb=E.P(get(b)),fit=(p,s,o)=>!p||(s==='x'?true:s==='g'?p.p==='G':s==='d'?p.p==='D':E.isF(p));
-  if(!fit(pa,k)||!fit(pb,a.k))return toast('That player can’t play there.');const va=get(a),vb=get(b);set(a,vb);set(b,va);g.tm[g.me].manual=1;g.tm[g.me].pw=0}
+  if(!fit(pa,k)||!fit(pb,a.k))return toast('That player can’t play there.');const va=get(a),vb=get(b);set(a,vb);set(b,va);const M=g.tm[g.me];if(M.want)for(const [s,v] of [[a,vb],[b,va]]){if(s.k!=='x')M.want[s.k][s.i]=v}else M.want=JSON.parse(JSON.stringify(L));M.manual=1;g.tm[g.me].pw=0}
 
 /* ---------- player card ---------- */
 let cur=null,msg='';
@@ -186,9 +187,9 @@ const A={
  pick(id){E.draftPick(+id);toast(`You drafted ${E.P(+id).n}.`);if(G().phase==='resign')view='office';save()}, sc(id){E.scoutP(+id);save()},
  endresign(){E.endResign();view='fa';save(true)},
  fa(n){let o=[];for(let i=0;i<+n;i++)o.push(...E.faDay());const s=o.filter(x=>x[1]!==2).map(x=>x[1]===1?`${x[0]} signed with you.`:`${x[0]} chose ${T[x[2]].nick}.`);const u=o.filter(x=>x[1]===2);toast(s.join(' ')||(u.length?`${u[u.length-1][0]} is still thinking it over or wants more.`:'A quiet day.'));save()},
- endfa(){if(easy){G().tm[G().me].manual=0;E.autoRoster(G().me)}const e=E.problems();if(e.length)return toast('Fix your roster first: '+e[0]);E.endFA();view='office';save(true)},
- auto(){G().tm[G().me].manual=0;E.autoRoster(G().me);const e=E.problems();toast(e.length?'Still a problem: '+e[0]+' Try a trade.':'The assistant GM set your roster.');save()},
- best(){G().tm[G().me].manual=0;E.dirty(G().me);save()}, slot(k,i){slot(k,+i);save()},
+ endfa(){if(easy){autoLines();E.autoRoster(G().me)}const e=E.problems();if(e.length)return toast('Fix your roster first: '+e[0]);E.endFA();view='office';save(true)},
+ auto(){autoLines();E.autoRoster(G().me);const e=E.problems();toast(e.length?'Still a problem: '+e[0]+' Try a trade.':'The assistant GM set your roster.');save()},
+ best(){autoLines();E.dirty(G().me);save()}, slot(k,i){slot(k,+i);save()},
  up(id){out(E.callUp(E.P(+id)))}, down(id){out(E.sendDown(E.P(+id)))}, ir(id){out(E.toIR(E.P(+id)))}, cut(id){out(E.cut(E.P(+id)))},
  block(id){const g=G(),i=g.block.indexOf(+id);i<0?g.block.push(+id):g.block.splice(i,1);toast(i<0?'Other clubs know this player is available.':'Off the trade block.');save()},
  buy(id){const e=E.doBuyout(E.P(+id));toast(e||'Buyout complete.');if(!e)$('dlg').close();save()},
