@@ -5,6 +5,9 @@ An NHL general manager simulator. Open `index.html` in a browser; there is no bu
 You set lines, trade players and picks, extend and sign players under the salary cap, use waivers and injured
 reserve, scout and draft, and answer to an owner who can fire you.
 
+The game opens in simple mode, where an assistant GM runs lines, call-ups and injuries. Switch to full control on the
+Home screen.
+
 - `engine.js`: every game rule, no interface code. Ratings, salaries, trades, the sim and the season calendar.
 - `ui.js`, `index.html`: the interface.
 - `data.js`: real rosters and stats from the NHL's public site. Refresh with `python3 build_data.py`.

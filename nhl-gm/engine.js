@@ -374,10 +374,15 @@ function exec(t1,t2,a,b){const nm=l=>l.map(x=>x.p?P(x.p).n+(x.r?` (${Math.round(
   for(const [l,from,to] of [[a,t1,t2],[b,t2,t1]])for(const x of l){if(x.k)pk(x.k).t=to;else{const p=P(x.p);if(x.r){G.tm[from].dead.push({n:p.n+' retained',a:r2(p.c.a*x.r),y:p.c.y,ret:1});p.c.r=x.r}p.t=to;if(p.s==='N'&&to===G.me&&nhl(to).length>23)p.s='A';if(p.s==='A'&&ovr(p)>=70&&!p.inj&&nhl(to).length<23)p.s='N'}}
   for(const t of [t1,t2]){if(t!==G.me&&G.phase==='reg')autoRoster(t);dirty(t)}G.block=G.block.filter(i=>P(i)&&P(i).t===G.me)}
 function propose(t,give,get){const e=legal(G.me,t,give,get);if(e)return [0,e];const j=judge(t,give,get);if(!j.ok){return [0,j.r>.88?`${TEAMS[t].nick} say it is close, but they need a little more.`:j.r>.6?`${TEAMS[t].nick} want a better offer.`:`${TEAMS[t].nick} are not interested in that.`]}exec(G.me,t,give,get);return [1,`${TEAMS[t].nick} accept the trade.`]}
-function sweeten(t,give,get){ // the other club names what would close the gap
-  const cur=x=>judge(t,x,get);if(cur(give).ok)return {ok:1};const has=new Set(give.map(x=>x.p||'k'+x.k)),opt=[...G.picks.filter(k=>k.t===G.me).map(k=>({k:k.id})),...team(G.me).filter(p=>p.c&&!p.nx&&!blocks(p,t)).map(p=>({p:p.id}))].filter(x=>!has.has(x.p||'k'+x.k)).map(x=>[av(x,t),x]).filter(x=>x[0]>.5).sort((a,b)=>a[0]-b[0]);
-  for(const [,x] of opt)if(cur([...give,x]).ok&&!legal(G.me,t,[...give,x],get))return {add:[x]};
-  for(let i=opt.length-1;i>=0;i--)for(const [,y] of opt.slice(0,i))if(cur([...give,opt[i][1],y]).ok&&!legal(G.me,t,[...give,opt[i][1],y],get))return {add:[opt[i][1],y]};return {}}
+function sweeten(t,give,get){ // the other club names the cheapest addition (up to three assets) that closes the gap
+  if(judge(t,give,get).ok&&!legal(G.me,t,give,get))return {ok:1};const has=new Set(give.map(x=>x.p||'k'+x.k)),v0=give.map(x=>av(x,t));
+  const need=get.map(x=>av(x,t)).reduce((a,b)=>a+b,0)*1.05-.4,sum=l=>{const v=[...v0,...l].sort((a,b)=>b-a);let s=0;v.forEach((x,i)=>s+=x<0?x:x*Math.max(.4,1-i*.13));return s};
+  let opt=[...G.picks.filter(k=>k.t===G.me&&k.r<5).map(k=>({k:k.id})),...team(G.me).filter(p=>p.c&&!p.nx&&!blocks(p,t)).map(p=>({p:p.id}))].filter(x=>!has.has(x.p||'k'+x.k)).map(x=>[av(x,t),x,x.p&&P(x.p).s!=='A'?hit(P(x.p)):0]).filter(x=>x[0]>.5||x[2]>1.5&&x[0]>-10);
+  const c=[],n=opt.length,add=(...l)=>{const s=sum(l.map(o=>o[0]));if(s>=need)c.push([s+l.length*1.5,l])};
+  for(let i=0;i<n;i++){add(opt[i]);for(let j=i+1;j<n;j++){add(opt[i],opt[j]);if(opt[i][2]>1.5||opt[j][2]>1.5)for(let k=j+1;k<n;k++)add(opt[i],opt[j],opt[k])}}
+  c.sort((a,b)=>a[0]-b[0]);const salary=Math.max(0,get.reduce((s,x)=>s+(x.p?hit(P(x.p)):0),0)-give.reduce((s,x)=>s+(x.p?hit(P(x.p)):0),0)-(cap()*(G.phase==='reg'?1:1.1)-capUsed(G.me)))-.001;let tries=0,why='';
+  for(const [,l] of c){if(l.reduce((s,o)=>s+o[2],0)<salary)continue;if(tries++>400)break;const g=[...give,...l.map(o=>o[1])];why=legal(G.me,t,g,get);if(!why&&judge(t,g,get).ok)return {add:l.map(o=>o[1])}}
+  return {why}}
 const pkName=k=>`${k.y} ${['','1st','2nd','3rd','4th','5th','6th','7th'][k.r]}${k.t!==k.o||k.slot?` (${TEAMS[k.o].ab}${k.slot?', no. '+((k.r-1)*32+k.slot):''})`:''}`;
 function pack(t,val,to){ // assets of club t worth about val to club `to`
   const l=[...G.picks.filter(k=>k.t===t&&k.r<5).map(k=>({k:k.id})),...team(t).filter(p=>p.c&&!p.nx&&!p.c.x&&!p.inj).map(p=>({p:p.id}))].map(x=>[av(x,to),x]).filter(x=>x[0]>1&&x[0]<=val*1.12);
