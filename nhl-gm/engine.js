@@ -405,6 +405,20 @@ function offerUser(){if(!tradeOpen()||G.offers.length>=4)return;const t=ri(0,31)
 function answer(id,yes){const o=G.offers.find(o=>o.id===id);G.offers=G.offers.filter(x=>x!==o);if(!o||!yes)return [1,'Offer declined.'];const e=legal(G.me,o.t,o.a,o.b);if(e)return [0,e];exec(G.me,o.t,o.a,o.b);return [1,`Trade completed with ${name(o.t)}.`]}
 function aiTrade(){for(let n=0;n<6;n++){const a=ri(0,31),b=ri(0,31);if(a===b||a===G.me||b===G.me)continue;const l=nhl(a).filter(p=>!p.nx&&tv(p,b)>6&&(G.tm[a].mode<0?p.a>=27:p.a>=24)&&tv(p,b)<75);if(!l.length)continue;const p=pick(l),g=[{p:p.id}],r=pack(b,tv(p,a)*1.05,a);if(!r||tv(p,b)*1.1<bundle(r,b))continue;if(legal(a,b,g,r))continue;exec(a,b,g,r);return true}return false}
 
+/* ---------- cap outlook: the opening-night payroll with extra deals added ---------- */
+// next=0 is the season being built or played, 1 the one after. extra: [{p:player, a:salary, y:years}]
+function outlook(next,extra=[]){
+  const t=G.me,add=extra.filter(e=>e.y>(e.p.t===t?0:next)),ids=new Set(add.map(e=>e.p.id)),lim=capOf(G.year+next)[0],min=minOf(G.year+next),b=min+.375;
+  const l=team(t).filter(p=>p.c&&!ids.has(p.id)).map(p=>next?(p.nx?{p,h:p.nx.a}:p.c.y>1?{p,h:hit(p)}:null):{p,h:hit(p)}).filter(Boolean).concat(add.map(e=>({p:e.p,h:e.a})));
+  let used=G.tm[t].dead.reduce((s,d)=>s+(d.y>next?d.a:0),0),n=0;
+  for(const k of ['F','D','G']){const g=l.filter(x=>grp(x.p)===k).sort((x,y)=>(ovr(y.p)+y.h*.12)-(ovr(x.p)+x.h*.12));g.forEach((x,i)=>{if(i<NEED[k]){used+=x.h;n++}else used+=Math.max(0,x.h-b)});used+=Math.max(0,NEED[k]-g.length)*min}
+  return {cap:lim,used:r2(used),left:r2(lim-used),n,of:22}}
+// what is left after signing, for the seasons a deal touches
+function afterDeal(p,a,y){const ext=p&&p.t===G.me,bids=G.phase==='fa'?Object.entries(G.bids||{}).filter(([id])=>!p||+id!==p.id).map(([id,b])=>({p:P(+id),a:b.a,y:b.y})).filter(e=>e.p&&e.p.t<0):[],all=p?[...bids,{p,a,y}]:bids,out=[];
+  if(!ext){if(G.phase==='fa')out.push(Object.assign({y:G.year},outlook(0,all)));else out.push({y:G.year,cap:cap(),used:r2(capUsed(G.me)+(p?a:0)),left:r2(space(G.me)-(p?a:0))})}
+  out.push(Object.assign({y:G.year+1},outlook(1,all)));return {rows:out,bids:bids.length}}
+const spaceNow=()=>G.phase==='fa'?outlook(0).left:space(G.me);
+
 /* ---------- shopping a player: one ready-to-accept offer per club ---------- */
 // style: 'now' wants a roster player back, 'later' wants picks and prospects, 'best' takes whichever is worth more
 function shop(id,style){
@@ -450,6 +464,6 @@ function hire(i){const c=coachPool().splice(i,1)[0];news(`${name(G.me)} fire ${G
 function switchTeam(t){G.tm[G.me].manual=0;G.tm[G.me].want=null;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
 function load(s){G=s;byId=new Map(G.ps.map(p=>[p.id,p]));return G}
 
-const E={shop,fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
+const E={outlook,afterDeal,spaceNow,shop,fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
 if(typeof module!=='undefined')module.exports=E;else root.E=E;
 })(typeof window!=='undefined'?window:globalThis);
