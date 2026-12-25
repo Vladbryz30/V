@@ -405,6 +405,22 @@ function offerUser(){if(!tradeOpen()||G.offers.length>=4)return;const t=ri(0,31)
 function answer(id,yes){const o=G.offers.find(o=>o.id===id);G.offers=G.offers.filter(x=>x!==o);if(!o||!yes)return [1,'Offer declined.'];const e=legal(G.me,o.t,o.a,o.b);if(e)return [0,e];exec(G.me,o.t,o.a,o.b);return [1,`Trade completed with ${name(o.t)}.`]}
 function aiTrade(){for(let n=0;n<6;n++){const a=ri(0,31),b=ri(0,31);if(a===b||a===G.me||b===G.me)continue;const l=nhl(a).filter(p=>!p.nx&&tv(p,b)>6&&(G.tm[a].mode<0?p.a>=27:p.a>=24)&&tv(p,b)<75);if(!l.length)continue;const p=pick(l),g=[{p:p.id}],r=pack(b,tv(p,a)*1.05,a);if(!r||tv(p,b)*1.1<bundle(r,b))continue;if(legal(a,b,g,r))continue;exec(a,b,g,r);return true}return false}
 
+/* ---------- shopping a player: one ready-to-accept offer per club ---------- */
+// style: 'now' wants a roster player back, 'later' wants picks and prospects, 'best' takes whichever is worth more
+function shop(id,style){
+  const p=P(id),me=G.me,out=[];let blocked=0;if(!tradeOpen())return {err:G.phase==='reg'||G.phase==='po'?'Trades are closed until the playoffs end.':'Trades are closed right now.'};
+  if(!p||p.t!==me||!p.c)return {err:'That player is not on your team.'};if(p.nx)return {err:`${p.n} has just signed an extension and cannot be moved until next season.`};
+  for(let t=0;t<NT;t++){if(t===me)continue;if(blocks(p,t)){blocked++;continue}
+    const val=av({p:id},t);let give=[{p:id}],best=null;
+    if(val<=.5){const k=G.picks.filter(k=>k.t===me).map(k=>({k:k.id})).sort((a,b)=>av(a,t)-av(b,t)).find(k=>judge(t,[...give,k],[]).ok);if(k&&!legal(me,t,[...give,k],[]))out.push({t,give:[...give,k],get:[],v:-av(k,me),dump:1});continue}
+    const lim=val*(.88+.12*hash(id+G.year,t)),A=[...G.picks.filter(k=>k.t===t&&k.r<6).map(k=>({k:k.id})),...team(t).filter(q=>q.c&&!q.nx&&!q.inj&&!blocks(q,me)).map(q=>({p:q.id}))].map(x=>({x,a:av(x,t),m:av(x,me),now:!!x.p&&P(x.p).s==='N'&&ovr(P(x.p))>=68})).filter(o=>o.a>.4&&o.m>0&&o.a<=lim).sort((a,b)=>b.a-a.a);
+    const fits=l=>l.reduce((s,o)=>s+o.a,0)<=lim&&judge(t,give,l.map(o=>o.x)).ok,fill=(l,pool,n)=>{for(const o of pool){if(l.length>=n)break;if(!l.includes(o)&&fits([...l,o]))l.push(o)}return l};
+    const late=A.filter(o=>!o.now&&(o.x.k||P(o.x.p).a<=23)),tryit=l=>{if(!l.length||legal(me,t,give,l.map(o=>o.x)))return false;const v=l.reduce((s,o)=>s+o.m,0);if(!best||v>best.v)best={t,give,get:l.map(o=>o.x),v};return true};
+    if(style!=='later'){let n=0;for(const o of A.filter(o=>o.now&&o.a>lim*.3).slice(0,10))if(fits([o])&&tryit(fill([o],late,3))&&++n>=3)break}
+    if(style!=='now')tryit(fill([],late,4));
+    if(best&&best.v>=lim*.5)out.push(best)}
+  return {list:out.sort((a,b)=>b.v-a.v).slice(0,10),blocked}}
+
 /* ---------- cap fixer: works on the real state, hands back the result as a plan, then puts everything back ---------- */
 function fixCap(){
   const before=JSON.stringify(G),me=G.me,start=space(me),steps=[];autoRoster(me);if(space(me)>start+.01)steps.push('Swap costly depth players with cheaper farm players.');
@@ -434,6 +450,6 @@ function hire(i){const c=coachPool().splice(i,1)[0];news(`${name(G.me)} fire ${G
 function switchTeam(t){G.tm[G.me].manual=0;G.tm[G.me].want=null;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
 function load(s){G=s;byId=new Map(G.ps.map(p=>[p.id,p]));return G}
 
-const E={fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
+const E={shop,fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
 if(typeof module!=='undefined')module.exports=E;else root.E=E;
 })(typeof window!=='undefined'?window:globalThis);
