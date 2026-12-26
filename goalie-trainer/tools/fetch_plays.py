@@ -69,7 +69,7 @@ def main():
                     period=p["periodDescriptor"]["number"], time=p["timeInPeriod"], team=teams[d["eventOwnerTeamId"]],
                     sid=d["scoringPlayerId"], gid=d["goalieInNetId"], shooter=names[d["scoringPlayerId"]],
                     goalie=names[d["goalieInNetId"]], passer=names.get(d.get("assist1PlayerId")),
-                    type=kind, x=x, y=y, before=before, url=d["highlightClipSharingUrl"], replay=p.get("pptReplayUrl")))
+                    type=kind, x=x, y=y, before=before, url=d["highlightClipSharingUrl"].replace("//nhl.com", "//www.nhl.com")))
     # newest first, capped per shot type so every kind is represented
     picked, count = [], defaultdict(int)
     cap = {"wrist": .3, "snap": .25, "slap": .15, "backhand": .15, "tip-in": .1, "deflected": .05}

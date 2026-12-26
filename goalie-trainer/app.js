@@ -269,7 +269,6 @@ function play() {
     $('pFacts').hidden = false;
     $('tSave').onclick = () => { if (!$('tReal').value) { $('tSay').textContent = 'Pick where it went first.'; return; } addTag(`${p.shooter}, ${TYPE[p.type]}, ${day(p.date)}`, $('tFace').value, $('tSpot').value, $('tCall').value, $('tReal').value); $('tSay').textContent = 'Saved to your progress.'; $('tSave').disabled = true; };
   };
-  window.onPlay?.(p);
 }
 const addTag = (name, face, spot, call, real) => { store.tags.push({ name, face, spot, call, real, t: Date.now() }); save(); };
 $('next').onclick = () => { pi = (pi + 1) % list.length; play(); }; $('prev').onclick = () => { pi = (pi + list.length - 1) % list.length; play(); };
