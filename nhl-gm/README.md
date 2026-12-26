@@ -21,4 +21,4 @@ Unofficial fan project, not affiliated with the NHL.
 
 ## Career mode
 
-`career.js` is the "Be a player" mode. You create a skater, choose between offers, train, answer interviews and play one timed moment per game (four choices, ten seconds, one right answer). The rules for contracts, training, relationships and how a moment changes the score are in the career section of `engine.js`. It saves separately from the GM game (`frontoffice.career`).
+`career.js` is the "Be a player" mode. You create a skater, choose between offers, train, answer interviews and play one timed moment per game (four choices, ten seconds, one right answer). `moments.js` draws the live view: the right choice is always the lane or spot that ends up open, and a decoy opens first. The rules for contracts, training, relationships and how a moment changes the score are in the career section of `engine.js`. It saves separately from the GM game (`frontoffice.career`).
