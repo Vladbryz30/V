@@ -18,3 +18,7 @@ Estimated or made up: ratings, salaries, contract lengths, clauses, coaches, fre
 players. Not modelled: offer sheets, arbitration, conditional picks and the playoff cap.
 
 Unofficial fan project, not affiliated with the NHL.
+
+## Career mode
+
+`career.js` is the "Be a player" mode. You create a skater, choose between offers, train, answer interviews and play one timed moment per game (four choices, ten seconds, one right answer). The rules for contracts, training, relationships and how a moment changes the score are in the career section of `engine.js`. It saves separately from the GM game (`frontoffice.career`).

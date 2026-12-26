@@ -47,6 +47,7 @@ function estContract(p){ // salaries are estimates: the league feed has none
   const o=ovr(p);if(p.a<=21||(p.a<=23&&R()<.35&&o<82))return contract(p,.95,clamp(24-p.a-ri(0,1),1,3));
   const late=p.a>=34, y=o<68?ri(1,2):late?ri(1,2):wpick([1,2,3,4,5,6,7],o>80?[1,2,3,4,4,3,3]:[4,4,3,2,1,.5,0])+1;
   const a=round5(clamp(market(p)*gauss(.88,.13),minOf(yr()),cap()*.2));contract(p,a,y,p.a>=27&&a>cap()*.045?(a>cap()*.075&&R()<.6?2:1):0)}
+const isMe=p=>!!G.car&&p.id===G.car.id, focus=()=>G.car?(P(G.car.id)||{t:-1}).t:G.me;
 const uf=p=>p.a>=27; // unrestricted at expiry
 
 /* ---------- valuation ---------- */
@@ -70,9 +71,10 @@ const space=t=>r2(cap()-capUsed(t));
 /* ---------- lines and strength ---------- */
 const FW=[.34,.28,.21,.17],DW=[.4,.34,.26];
 function bestLines(t){
-  const a=nhl(t).filter(p=>!p.inj),by=k=>a.filter(k).sort((x,y)=>ovr(y)-ovr(x));
+  const lv=p=>ovr(p)+(isMe(p)?(G.car.rel.team-50)*.08:0),a=nhl(t).filter(p=>!p.inj),by=k=>a.filter(k).sort((x,y)=>lv(y)-lv(x));
   let c=by(p=>p.p==='C'),w=by(p=>p.p==='L'||p.p==='R');const d=by(p=>p.p==='D'),g=by(p=>p.p==='G');
-  let C=c.slice(0,4),W=[...w,...c.slice(4)].sort((x,y)=>ovr(y)-ovr(x));while(C.length<4&&W.length)C.push(W.pop());
+  let C=c.slice(0,4),W=[...w,...c.slice(4)].sort((x,y)=>lv(y)-lv(x));while(C.length<4&&W.length)C.push(W.pop());
+  const star=a.find(isMe);if(star&&isF(star)&&!C.includes(star)&&W.indexOf(star)>7)W.splice(7,0,...W.splice(W.indexOf(star),1));if(star&&d.indexOf(star)>5)d.splice(5,0,...d.splice(d.indexOf(star),1));
   W=W.slice(0,8);const f=[];for(let i=0;i<4;i++){let A=W[i*2],B=W[i*2+1];if(A&&B&&(A.p==='R'||B.p==='L')&&A.p!==B.p)[A,B]=[B,A];f.push(A?A.id:0,C[i]?C[i].id:0,B?B.id:0)}
   return {f,d:[0,1,2,3,4,5].map(i=>d[i]?d[i].id:0),g:[g[0]?g[0].id:0,(g[1]||g[0]||{id:0}).id]}}
 function setLines(t){ // fills holes in a hand-made lineup, or rebuilds
@@ -105,16 +107,16 @@ const NEED={F:13,D:7,G:2}, grp=p=>p.p==='G'?'G':p.p==='D'?'D':'F';
 function autoRoster(t){ // picks the best legal 23 under the cap; also the user's "assistant GM"
   const org=team(t),keepIR=p=>p.inj>24;
   for(const p of org)if(p.c)p.s=p.inj>24&&(p.s==='N'||p.s==='IR')?'IR':'A';
-  for(const k of ['G','D','F']){let l=org.filter(p=>p.c&&p.s==='A'&&grp(p)===k&&!keepIR(p)).sort((a,b)=>(ovr(b)+hit(b)*.12)-(ovr(a)+hit(a)*.12));
+  for(const k of ['G','D','F']){let l=org.filter(p=>p.c&&p.s==='A'&&grp(p)===k&&!keepIR(p)).sort((a,b)=>(isMe(b)-isMe(a))*999+(ovr(b)+hit(b)*.12)-(ovr(a)+hit(a)*.12));
     const min=k==='F'?12:k==='D'?6:2;while(l.filter(p=>!p.inj).length<min){const q=cheap(k,t);l.push(q)}
     let n=0,h=0;for(const p of l){if(n<NEED[k]||(!p.inj&&h<min)){p.s='N';n++;if(!p.inj)h++}}}
   let over=nhl(t).length-23;if(over>0)for(const p of nhl(t).filter(p=>p.inj).slice(0,over))p.s='IR';
   // over the cap: swap costly depth for cheaper farm players, then dump contracts
   let guard=0;while(capUsed(t)>cap()&&guard++<12){
-    let best=null;for(const p of nhl(t))for(const q of org)if(q.s==='A'&&q.c&&!q.inj&&q.t===t&&grp(q)===grp(p)){const save=Math.min(hit(p),bury())-hit(q);if(save>.02){const s=(ovr(p)-ovr(q)+1)/save;if(!best||s<best[0])best=[s,p,q]}}
+    let best=null;for(const p of nhl(t))if(!isMe(p))for(const q of org)if(q.s==='A'&&q.c&&!q.inj&&q.t===t&&grp(q)===grp(p)){const save=Math.min(hit(p),bury())-hit(q);if(save>.02){const s=(ovr(p)-ovr(q)+1)/save;if(!best||s<best[0])best=[s,p,q]}}
     if(best&&best[0]<14){best[1].s='A';best[2].s='N';continue}
     if(t===G.me)break;
-    const ps=nhl(t).filter(p=>hit(p)>1.5&&p.c.x<2).sort((a,b)=>(tv(a)/hit(a))-(tv(b)/hit(b)));const p=ps[0];if(!p)break;
+    const ps=nhl(t).filter(p=>hit(p)>1.5&&p.c.x<2&&!isMe(p)).sort((a,b)=>(tv(a)/hit(a))-(tv(b)/hit(b)));const p=ps[0];if(!p)break;
     const to=shuffle(TEAMS.map(x=>x.i)).filter(x=>x!==t&&x!==G.me&&space(x)>hit(p)+1).sort((a,b)=>power(a)-power(b))[0];
     if(to===undefined){if(p.c.y)release(p);}else{move(p,to);p.s='A';news(`${name(to)} take on ${p.n} from ${TEAMS[t].nick} in a cap move.`,[t,to]);G.tm[to].fix=1}
     if(nhl(t).filter(q=>grp(q)===grp(p)).length<(grp(p)==='F'?12:6)){const q=cheap(grp(p),t);q.s='N'}}
@@ -147,8 +149,13 @@ function poisson(l){const e=Math.exp(-l);let k=0,p=1;do{k++;p*=R()}while(p>e);re
 function play(h,a,po){
   const side=[h,a].map(t=>{const T=G.tm[t],L=T.ln||setLines(t);const b2b=T.lastDay===G.day-1;const gi=!po&&(b2b?R()<.6:R()<.17)?1:0;T.lastDay=G.day;return {t,L,r:rate(t),g:P(L.g[gi])||P(L.g[0])}});
   const xg=(A,B,home)=>3.15*Math.exp((A.r.off-76)*.024-(B.r.def-74)*.024)*clamp(1-((B.g?B.g.o:55)-79)*.0125,.7,1.4)*(home?1.04:.96);
-  const X=[xg(side[0],side[1],1),xg(side[1],side[0],0)],s=X.map(poisson);let ot=0;
+  const X=[xg(side[0],side[1],1),xg(side[1],side[0],0)],s=X.map(poisson);let ot=0;{const m=G.car&&G.car.mo,i=m?side.findIndex(S=>S.t===focus()):-1;if(i>=0){s[i]=m.us;s[1-i]=m.them}}
   const goals=[[],[]];side.forEach((S,i)=>{for(let k=0;k<s[i];k++)goals[i].push(score(S,po))});
+  const mo=G.car&&G.car.mo,mi=mo?side.findIndex(S=>S.t===focus()):-1;
+  if(mi>=0){ // the key moment swings the game
+    const o=1-mi,add=ids=>{const k=po?'po':'st';ids.forEach((id,i)=>{const p=P(id);if(p)p[k][i?2:1]++});goals[mi].push(ids);s[mi]++};
+    if(mo.res==='g')add([G.car.id,mo.mate].filter(Boolean));else if(mo.res==='a')add([mo.mate,G.car.id]);else if(mo.res==='ga'){s[o]++;goals[o].push(score(side[o],po))}
+    if(s[mi]<s[o]&&R()<.3){s[o]++;goals[o].push(score(side[o],po))}}
   if(s[0]===s[1]){ot=po?1:R()<.68?1:2;const w=R()<X[0]/(X[0]+X[1])?0:1;s[w]++;if(ot===1)goals[w].push(score(side[w],po))}
   const key=po?'po':'st';
   side.forEach((S,i)=>{const o=1-i,opp=side[o];for(const id of [...S.L.f,...S.L.d]){const p=P(id);if(p)p[key][0]++}
@@ -162,11 +169,11 @@ function score(S,po){
   const n=R()<.06?0:R()<.2?1:2;for(let j=0;j<n&&u.length;j++){const q=u.splice(wpick(u,u.map(p=>Math.exp((p.o-75)*.047)*(p.p==='D'?.8:p.p==='C'?1.3:1))),1)[0];q[k][2]++;out.push(q.id)}return out}
 const HURT=['upper-body injury','lower-body injury','knee injury','concussion','shoulder injury','broken foot','wrist injury','groin strain'];
 function injure(S,po){const id=pick([...S.L.f,...S.L.d,...(S.g&&R()<.4?[S.g.id]:[])]),p=P(id);if(!p||p.inj)return;p.inj=Math.max(2,Math.round(Math.exp(gauss(2.3,.95))));p.inj=Math.min(p.inj,170);p.iw=pick(HURT);
-  if(S.t===G.me)news(`${p.n} is out about ${p.inj} days with ${/^[aeiou]/.test(p.iw)?'an':'a'} ${p.iw}.`,[S.t],1);if(S.t!==G.me)G.tm[S.t].fix=1;dirty(S.t)}
-function heal(){for(const p of G.ps)if(p.inj&&--p.inj<=0){p.inj=0;if(p.t===G.me)news(`${p.n} is healthy again${p.s==='IR'?' and can come off injured reserve':''}.`,[p.t],1);if(p.t>=0){if(p.t!==G.me)G.tm[p.t].fix=1;dirty(p.t)}}}
+  if(S.t===G.me||isMe(p))news(`${isMe(p)?'You are':p.n+' is'} out about ${p.inj} days with ${/^[aeiou]/.test(p.iw)?'an':'a'} ${p.iw}.`,[S.t],1);if(S.t!==G.me)G.tm[S.t].fix=1;dirty(S.t)}
+function heal(){for(const p of G.ps)if(p.inj&&--p.inj<=0){p.inj=0;if(p.t===G.me||isMe(p))news(isMe(p)?'You are healthy again.':`${p.n} is healthy again${p.s==='IR'?' and can come off injured reserve':''}.`,[p.t],1);if(p.t>=0){if(p.t!==G.me)G.tm[p.t].fix=1;dirty(p.t)}}}
 
 /* ---------- news ---------- */
-function news(s,ts=[],mine=0){G.news.unshift({d:G.phase==='reg'||G.phase==='po'?dateOf():({draft:'Draft',resign:'June',fa:'July'})[G.phase]||'Camp',s,ts,m:mine||ts.includes(G.me)?1:0});if(G.news.length>160)G.news.length=160}
+function news(s,ts=[],mine=0){G.news.unshift({d:G.phase==='reg'||G.phase==='po'?dateOf():({draft:'Draft',resign:'June',fa:'July'})[G.phase]||'Camp',s,ts,m:mine||ts.includes(focus())?1:0});if(G.news.length>160)G.news.length=160}
 
 /* ---------- new game ---------- */
 function newGame(me,data){
@@ -182,7 +189,7 @@ function newGame(me,data){
   // squeeze estimated salaries so that every club starts under the cap with some room
   for(let t=0;t<NT;t++){autoFit(t);autoRoster(t)}
   rankTeams();newDraftClass(data);startSeason();
-  const T=TEAMS[me];news(`${T.city} names you general manager.`,[me],1);return G}
+  const T=TEAMS[me];if(T)news(`${T.city} names you general manager.`,[me],1);return G}
 function mkCoach(){return {n:pick(FIRST)+' '+pick(LAST),o:Math.round(gauss(0,1.1)*10)/10,d:Math.round(gauss(0,1.1)*10)/10,dev:Math.round(clamp(gauss(1,.25),.5,1.6)*100)/100,y:0}}
 function autoFit(t){const l=team(t).filter(p=>p.c).sort((a,b)=>ovr(b)-ovr(a));const top=[...l.filter(isF).slice(0,13),...l.filter(p=>p.p==='D').slice(0,7),...l.filter(p=>p.p==='G').slice(0,2)];
   const want=cap()*(.93+R()*.055),min=minOf(yr());let sum=top.reduce((s,p)=>s+p.c.a,0);if(sum<want&&sum>cap()*.8)return;const base=top.length*min,k=(want-base)/(sum-base);if(k<1||sum<cap()*.75)for(const p of l)p.c.a=r2(Math.min(cap()*.2,min+(p.c.a-min)*Math.min(k,1.25)))}
@@ -205,7 +212,7 @@ function startSeason(){
   G.phase='reg';G.day=0;G.sched=schedule();G.res=[];G.po=null;G.scout=25;G.offers=[];G.dl=0;G.awards=null;
   for(const T of G.tm)Object.assign(T,{w:0,l:0,x:0,rw:0,gf:0,ga:0,l10:'',lastDay:-9});
   for(const p of G.ps){p.st=[0,0,0,0,0,0];p.po=[0,0,0,0,0,0]}
-  rankTeams();const k=G.rank[G.me];G.goal=k<=5?['Win two playoff rounds',2]:k<=12?['Win a playoff round',1]:k<=20?['Make the playoffs',0]:['Finish 24th or better',-1];if(G.own===undefined)G.own=60;
+  rankTeams();if(G.car||G.me<0)return;const k=G.rank[G.me];G.goal=k<=5?['Win two playoff rounds',2]:k<=12?['Win a playoff round',1]:k<=20?['Make the playoffs',0]:['Finish 24th or better',-1];if(G.own===undefined)G.own=60;
   news(`Owner's goal for ${G.year}-${(G.year+1)%100}: ${G.goal[0].toLowerCase()}.`,[G.me],1)}
 function day(){ // one calendar day of the season or playoffs; returns the user's game if any
   let mine=null;heal();
@@ -213,13 +220,13 @@ function day(){ // one calendar day of the season or playoffs; returns the user'
   if(G.phase==='reg'){
     for(const [h,a] of G.sched[G.day]||[]){const r=play(h,a),[x,y]=r.s;const H=G.tm[h],A=G.tm[a];H.gf+=x;H.ga+=y;A.gf+=y;A.ga+=x;
       const w=x>y?H:A,l=x>y?A:H;w.w++;if(r.ot<2)w.rw++;if(r.ot)l.x++;else l.l++;w.l10=(w.l10+'W').slice(-10);l.l10=(l.l10+(r.ot?'O':'L')).slice(-10);
-      G.res.push([G.day,h,a,x,y,r.ot]);if(h===G.me||a===G.me)mine={h,a,...r,day:G.day}}
+      G.res.push([G.day,h,a,x,y,r.ot]);if(h===focus()||a===focus())mine={h,a,...r,day:G.day}}
     G.day++;
     if(G.day%6===0){rankTeams();if(G.day<deadline()){aiTrade();if(G.day>8)offerUser()}}
     if(G.day===deadline()-1){for(let i=0;i<7;i++)aiTrade();offerUser();offerUser();news('The trade deadline is tomorrow.',[],1)}
     if(G.day===deadline())news('The trade deadline has passed. Trades are closed until the playoffs end.',[],1);
     G.offers=G.offers.filter(o=>o.till>G.day&&G.day<deadline());
-    if(G.day%30===0)mood();
+    if(G.day%30===0&&!G.car)mood();
     if(G.day>=G.sched.length)startPlayoffs()}
   else if(G.phase==='po')mine=poDay();
   if(mine)G.last=mine;return mine}
@@ -230,22 +237,24 @@ function field16(){const out=[];for(const c of ['E','W']){const divs=[...new Set
   const top=divs.map(d=>d.slice(0,3)),wc=[...divs[0].slice(3),...divs[1].slice(3)].sort(cmp).slice(0,2);const f=cmp(top[0][0],top[1][0])<0?0:1;
   out.push([top[f][0],wc[1]],[top[f][1],top[f][2]],[top[1-f][0],wc[0]],[top[1-f][1],top[1-f][2]])}return out}
 function startPlayoffs(){G.reg=order();G.phase='po';const f=field16();G.po={r:0,rounds:[f.map(([a,b])=>({a,b,w:[0,0],g:[]}))]};
-  const inn=f.flat();G.poin=inn;award();news(inn.includes(G.me)?'You are in the playoffs.':'Your season is over. You missed the playoffs.',[G.me],1)}
+  const inn=f.flat();G.poin=inn;award();news(inn.includes(focus())?'You are in the playoffs.':'Your season is over. You missed the playoffs.',[focus()],1)}
 function poDay(){let mine=null;const rd=G.po.rounds[G.po.r];
   for(const s of rd){if(Math.max(...s.w)>=4)continue;const n=s.w[0]+s.w[1],home=[0,0,1,1,0,1,0][n],h=home?s.b:s.a,a=home?s.a:s.b,r=play(h,a,1),aw=(r.s[0]>r.s[1])===(h===s.a);s.w[aw?0:1]++;s.g.push([h,a,...r.s,r.ot]);
-    if(h===G.me||a===G.me)mine={h,a,...r,po:1};
-    if(Math.max(...s.w)===4){const W=aw?s.a:s.b,L=aw?s.b:s.a;if(L===G.me||W===G.me||G.po.r>=2)news(`${name(W)} beat ${name(L)} in ${s.w[0]+s.w[1]} games.`,[W,L])}}
+    if(h===focus()||a===focus())mine={h,a,...r,po:1};
+    if(Math.max(...s.w)===4){const W=aw?s.a:s.b,L=aw?s.b:s.a;if(L===focus()||W===focus()||G.po.r>=2)news(`${name(W)} beat ${name(L)} in ${s.w[0]+s.w[1]} games.`,[W,L])}}
   G.day+=2;for(const p of G.ps)if(p.inj>1)p.inj--;
   if(rd.every(s=>Math.max(...s.w)>=4)){const w=rd.map(s=>s.w[0]>3?s.a:s.b);if(w.length===1)return champ(w[0],rd[0]),mine;
     const nx=[];for(let i=0;i<w.length;i+=2){const [a,b]=[w[i],w[i+1]].sort(cmp);nx.push({a,b,w:[0,0],g:[]})}G.po.rounds.push(nx);G.po.r++}
   return mine}
 function roundsWon(t){if(!G.po)return -1;let n=G.poin.includes(t)?0:-1;for(const r of G.po.rounds)for(const s of r)if(Math.max(...s.w)===4&&(s.w[0]===4?s.a:s.b)===t)n++;return n}
 function award(){const sk=G.ps.filter(p=>p.p!=='G'&&p.st[0]>40),go=G.ps.filter(p=>p.p==='G'&&p.st[0]>=30),top=(l,f)=>l.slice().sort((a,b)=>f(b)-f(a))[0],pt=p=>p.st[1]+p.st[2],w=(n,p,s)=>p&&{n,p:p.id,nm:p.n,t:p.t,s};
-  const sv=p=>1-p.st[2]/(p.st[3]||1),ross=top(sk,pt),hart=top(sk,p=>pt(p)+(33-G.reg.indexOf(p.t))*.7),roc=top(sk,p=>p.st[1]),nor=top(sk.filter(p=>p.p==='D'),p=>pt(p)+p.d*.6),vez=top(go,p=>sv(p)*1000+p.st[0]*.3),cal=top(sk.filter(p=>p.a<=22&&!p.h.length&&p.o<88),pt),s=p=>p&&`${p.st[1]} G, ${p.st[2]} A`;
+  const sv=p=>1-p.st[2]/(p.st[3]||1),ross=top(sk,pt),hart=top(sk,p=>pt(p)+(33-G.reg.indexOf(p.t))*.7+(isMe(p)?(G.car.rel.media-50)*.2:0)),roc=top(sk,p=>p.st[1]),nor=top(sk.filter(p=>p.p==='D'),p=>pt(p)+p.d*.6),vez=top(go,p=>sv(p)*1000+p.st[0]*.3),cal=top(sk.filter(p=>p.a<=22&&!p.h.length&&p.o<88),pt),s=p=>p&&`${p.st[1]} G, ${p.st[2]} A`;
   G.awards=[w('Hart (MVP)',hart,s(hart)),w('Art Ross (points)',ross,ross&&pt(ross)+' points'),w('Rocket Richard (goals)',roc,roc&&roc.st[1]+' goals'),w('Norris (defenseman)',nor,s(nor)),w('Vezina (goalie)',vez,vez&&sv(vez).toFixed(3).slice(1)+' save pct'),w('Calder (rookie)',cal,s(cal))].filter(Boolean)}
 function champ(t,s){
   const c=G.ps.filter(p=>p.t===t&&p.po[0]).sort((a,b)=>(b.p==='G'?b.po[1]*1.35:b.po[1]+b.po[2])-(a.p==='G'?a.po[1]*1.35:a.po[1]+a.po[2]))[0];if(c)G.awards.push({n:'Conn Smythe (playoff MVP)',p:c.id,nm:c.n,t,s:c.p==='G'?c.po[1]+' wins':`${c.po[1]} G, ${c.po[2]} A`});
   news(`${name(t)} win the Stanley Cup!`,[t],1);if(t===G.me)G.won++;
+  if(G.car){const f=focus(),M=G.tm[f],me=P(G.car.id);if(f===t)G.car.cups++;G.hist.unshift({y:G.year,champ:t,me:f,rec:`${M.w}-${M.l}-${M.x}`,pts:pts(f),rk:G.reg.indexOf(f)+1,rw:roundsWon(f),po:me.po.slice(),aw:G.awards});
+    for(const p of G.ps)if(p.st[0]){p.h.unshift([G.year,p.t,p.st[0],p.st[1],p.st[2],p.st[3]]);if(p.h.length>12&&!isMe(p))p.h.length=12}G.phase='done';return}
   const rw=roundsWon(G.me),rk=G.reg.indexOf(G.me)+1,need=G.goal[1];let dl;if(need<0)dl=rk<=16?25:rk<=24?12:-14;else dl=rw>=need?12+(rw-need)*6:-(need-rw)*11-(rw<0?6:0);if(t===G.me)dl=45;
   G.own=clamp(G.own+dl,0,100);const M=G.tm[G.me];
   G.hist.unshift({y:G.year,rec:`${M.w}-${M.l}-${M.x}`,pts:pts(G.me),rk,rw,champ:t,me:G.me,goal:G.goal[0],met:dl>0,own:Math.round(G.own),aw:G.awards});
@@ -315,7 +324,7 @@ function sign(p,t,a,y,ext){const x=p.a>=27&&a>cap()*.05?(a>cap()*.08?2:1):0;if(e
   p.pat=0;if(ovr(p)>=74||t===G.me)news(`${name(t)} ${ext?'extend':'sign'} ${p.n}: ${y} year${y>1?'s':''}, $${a.toFixed(2)}M a year.`,[t])}
 function endResign(){ // AI clubs settle their own players, contracts roll over, the market opens
   for(let t=0;t<NT;t++)if(t!==G.me){let com=nextCommit(t);const nc=capOf(G.year+1)[0];
-    for(const p of expiring(t).filter(p=>!p.nx).sort((a,b)=>ovr(b)-ovr(a))){const w=wants(p,t),o=ovr(p),pr=uf(p)?(o>=84?.72:o>=72?.45:.2):(o>=66||p.pt>=74?.97:.25);if(R()<pr&&com+w.a<nc*.97){p.nx={a:w.a,y:w.y,x:p.a>=27&&w.a>cap()*.05?1:0};com+=w.a;if(o>=82)news(`${name(t)} extend ${p.n}: ${w.y} years, $${w.a.toFixed(2)}M a year.`,[t])}}}
+    for(const p of expiring(t).filter(p=>!p.nx&&!isMe(p)).sort((a,b)=>ovr(b)-ovr(a))){const w=wants(p,t),o=ovr(p),pr=uf(p)?(o>=84?.72:o>=72?.45:.2):(o>=66||p.pt>=74?.97:.25);if(R()<pr&&com+w.a<nc*.97){p.nx={a:w.a,y:w.y,x:p.a>=27&&w.a>cap()*.05?1:0};com+=w.a;if(o>=82)news(`${name(t)} extend ${p.n}: ${w.y} years, $${w.a.toFixed(2)}M a year.`,[t])}}}
   const lost=[];for(const p of G.ps)if(p.t>=0&&p.c){
     if(p.el&&p.a<=19&&p.s==='A'&&!p.st[0]&&p.c.y===3){continue} // entry-level slide
     if(--p.c.y<=0){if(p.nx){p.c=Object.assign({},p.nx);delete p.nx;p.el=0}else{if(p.t===G.me)lost.push(p.n);p.was=p.t;release(p)}}}
@@ -324,13 +333,13 @@ function endResign(){ // AI clubs settle their own players, contracts roll over,
   for(let t=0;t<NT;t++)dirty(t);rankTeams();news(`The salary cap rises from $${capOf(G.year-1)[0]}M to $${cap()}M. Free agency opens.`,[],1)}
 function nextCommit(t){let s=0;for(const p of team(t))if(p.c){if(p.nx)s+=p.nx.a;else if(p.c.y>1&&(ovr(p)>=67||p.c.a>1.3))s+=hit(p)}for(const d of G.tm[t].dead)if(d.y>1)s+=d.a;return s}
 function progress(){
-  const gone=[];for(const p of G.ps){p.a++;p.pat=0;p.inj=0;if(p.s==='IR')p.s='A';const dev=p.t>=0?G.tm[p.t].coach.dev:.9,o=ovr(p);let dl;
+  const gone=[];for(const p of G.ps){if(isMe(p)){p.a++;p.inj=0;if(p.s==='IR')p.s='A';const A=G.car.at,k=lerp(p.a,[[29,0],[31,.8],[34,2],[37,3.4],[41,5]]);for(const x in A)A[x]=clamp(A[x]-k*(x==='ska'?1.4:x==='iq'?0:1),40,99);G.car.en=100;carSync();continue}p.a++;p.pat=0;p.inj=0;if(p.s==='IR')p.s='A';const dev=p.t>=0?G.tm[p.t].coach.dev:.9,o=ovr(p);let dl;
     if(p.a<=26){const room=Math.max(0,p.pt-o);dl=room*lerp(p.a,[[19,.2],[21,.3],[23,.34],[26,.4]])*dev*clamp(gauss(1,.45),-.2,2)+gauss(0,.7);p.pt=Math.round(clamp(p.pt+gauss(-.35,1.5),o,98))}
     else{const g=p.p==='G'?2:0;dl=lerp(p.a-g,[[27,.3],[29,0],[31,-.7],[33,-1.4],[35,-2.2],[38,-3.4],[42,-5]])+gauss(0,1.2);}
     p.o=clamp(p.o+dl+gauss(0,.5),40,99);p.d=clamp(p.p==='G'?p.o:p.d+dl*.9+gauss(0,.5),40,97);p.pt=Math.max(p.pt,ovr(p));if(p.a>=27)p.pt=ovr(p);
     if((p.a>=36&&(ovr(p)<71||R()<(p.a-35)*.09))||(p.s==='F'&&p.a>30&&ovr(p)<62)||(p.a>=25&&ovr(p)<58&&p.t!==G.me)){gone.push(p)}}
-  for(let t=0;t<NT;t++)if(t!==G.me){const l=G.ps.filter(p=>p.t===t&&!gone.includes(p)).sort((a,b)=>ovr(b)+b.pt*.8-ovr(a)-a.pt*.8);gone.push(...l.slice(44).filter(p=>p.c&&p.c.a<1.4&&p.c.x!==2))}
-  gone.push(...G.ps.filter(p=>p.t<0&&p.s==='F'&&!gone.includes(p)).sort((a,b)=>ovr(b)-ovr(a)).slice(110));
+  for(let t=0;t<NT;t++)if(t!==G.me){const l=G.ps.filter(p=>p.t===t&&!gone.includes(p)).sort((a,b)=>ovr(b)+b.pt*.8-ovr(a)-a.pt*.8);gone.push(...l.slice(44).filter(p=>!isMe(p)&&p.c&&p.c.a<1.4&&p.c.x!==2))}
+  gone.push(...G.ps.filter(p=>p.t<0&&p.s==='F'&&!isMe(p)&&!gone.includes(p)).sort((a,b)=>ovr(b)-ovr(a)).slice(110));
   for(const p of G.ps){p.o=Math.round(p.o*10)/10;p.d=Math.round(p.d*10)/10}
   for(const p of gone){if(p.h.length>3&&p.a>=35)news(`${p.n} retires at ${p.a}.`,p.t>=0?[p.t]:[]);kill(p.id)}
   // shallow pool upkeep
@@ -458,12 +467,55 @@ function fixCap(){
     if(!did)break;autoRoster(me)}
   const ok=space(me)>=0,out={ok,steps,space:space(me),after:JSON.stringify(G)};load(JSON.parse(before));return out}
 
+/* ---------- career mode: one player's life ---------- */
+const carP=()=>P(G.car.id);
+function carSync(){const p=carP(),A=G.car.at,tired=Math.max(0,45-G.car.en)*.12;p.o=Math.round((A.sho*.4+A.pas*.35+A.ska*.25-tired)*10)/10;p.d=Math.round((A.def*.75+A.ska*.25-tired)*10)/10;p.pt=Math.max(ovr(p),Math.min(95,ovr(p)+Math.max(0,27-p.a)*2));if(p.t>=0)dirty(p.t)}
+function newCareer(o,data){newGame(-2,data);const A={sho:71,pas:71,ska:71,def:o.pos==='D'?74:67,iq:55};A[o.style]+=8;
+  const p=genPlayer(o.pos,72,20);Object.assign(p,{n:o.name,s:'F',f:0,num:o.num});G.car={id:p.id,at:A,rel:{fans:50,team:50,media:50},en:100,tp:1,plan:'sho',cups:0,cash:0,cl:[0,0],log:[],offers:null};carSync();
+  const rk=TEAMS.map(t=>t.i).sort((a,b)=>G.rank[a]-G.rank[b]),t=[pick(rk.slice(0,8)),pick(rk.slice(8,16)),pick(rk.slice(16,24)),pick(rk.slice(24))];while(t.length<6){const x=pick(rk);if(!t.includes(x))t.push(x)}
+  G.car.offers=t.map(t=>({t,a:r2(minOf(yr())+pick([.1,.125,.15,.175])),y:3,el:1,line:lineFor(p,t)}));return G}
+function lineFor(p,t){const v=ovr(p),n=team(t).filter(q=>q!==p&&q.c&&q.s!=='IR'&&(p.p==='D'?q.p==='D':p.p==='C'?q.p==='C':q.p==='L'||q.p==='R')&&ovr(q)>=v).length;return p.p==='D'?Math.min(3,(n/2|0)+1):Math.min(4,(p.p==='C'?n:n/2|0)+1)}
+function payRoom(t){const l=team(t).filter(p=>p.c&&!isMe(p)).sort((a,b)=>ovr(b)-ovr(a)),top=[...l.filter(isF).slice(0,12),...l.filter(p=>p.p==='D').slice(0,6),...l.filter(p=>p.p==='G').slice(0,2)];return cap()-1-top.reduce((s,p)=>s+hit(p),0)-G.tm[t].dead.reduce((s,d)=>s+d.a,0)}
+function worth(){const c=G.car.rel,p=carP();return market(p)*(1+(c.fans-50)*.002+(c.media-50)*.002)}
+const term=p=>p.a>=36?1:p.a>=33?ri(1,2):p.a>=30?ri(2,4):ri(2,6);
+function carMarket(){const p=carP(),w=worth(),out=[];for(const t of shuffle(TEAMS.map(t=>t.i))){const room=payRoom(t);if(room<w*.72)continue;out.push({t,a:round5(Math.min(w*(.86+R()*.26),room,cap()*.2)),y:term(p),line:lineFor(p,t)});if(out.length>=6)break}
+  for(const t of shuffle(TEAMS.map(t=>t.i))){if(out.length>=3)break;if(!out.some(o=>o.t===t))out.push({t,a:round5(Math.max(minOf(yr()),Math.min(w*.6,Math.max(1,payRoom(t))))),y:1,line:lineFor(p,t)})}
+  return G.car.offers=out.sort((a,b)=>b.a-a.a)}
+function carExtend(){const p=carP(),w=worth()*(.9+(G.car.rel.team-50)*.003);return G.car.ext={t:p.t,a:round5(Math.min(w,cap()*.2)),y:Math.min(7,term(p)+1),line:lineFor(p,p.t)}}
+function haggle(o){ // ask for 8% more, once: good relationships help
+  if(o.hag)return 0;o.hag=1;if(R()<.35+(G.car.rel.media-50)*.004+(G.car.rel.fans-50)*.004){o.a=round5(Math.min(o.a*1.08,cap()*.2));return 1}if(R()<.3){o.gone=1;return -1}return 0}
+function carSign(o){const p=carP(),same=p.t===o.t;if(G.phase==='resign'){p.nx={a:o.a,y:o.y,x:p.a>=27&&o.a>cap()*.05?1:0};p.el=0}else{const old=p.was;p.t=o.t;p.s='N';p.el=o.el||0;contract(p,o.a,o.y,p.a>=27&&o.a>cap()*.05?1:0);if(G.phase==='reg')autoRoster(o.t);if(old!==undefined&&old!==o.t)freshStart();dirty(o.t)}
+  G.car.offers=null;G.car.ext=null;news(`You sign with ${name(o.t)}: ${o.y} year${o.y>1?'s':''}, $${o.a.toFixed(2)}M a year.`,[o.t],1)}
+function freshStart(){const r=G.car.rel;r.team=50;r.fans=clamp(45+(r.fans-50)*.3,30,65)}
+function rel(f,t,m){const r=G.car.rel;r.fans=clamp(r.fans+f,0,100);r.team=clamp(r.team+t,0,100);r.media=clamp(r.media+m,0,100)}
+function train(k,eff=1){const c=G.car,A=c.at;if(c.tp<1)return null;c.tp--;if(k==='rest'){c.en=Math.min(100,c.en+25);carSync();return 0}
+  const dev=carP().t>=0?G.tm[carP().t].coach.dev:1,g=.27*Math.pow(Math.max(0,99-A[k])/28,1.45)*(.6+R()*.8)*dev*eff*(c.en<35?.5:1);A[k]=Math.min(99,A[k]+g);c.en=Math.max(0,c.en-12);carSync();return g}
+const gameToday=()=>{const f=focus();if(G.phase==='reg')return (G.sched[G.day]||[]).find(x=>x.includes(f))||null;if(G.phase==='po'){const s=G.po.rounds[G.po.r].find(s=>(s.a===f||s.b===f)&&Math.max(...s.w)<4);if(!s)return null;const hb=[0,0,1,1,0,1,0][s.w[0]+s.w[1]];return hb?[s.b,s.a]:[s.a,s.b]}return null};
+const inLine=()=>{const p=carP();if(p.t<0||p.inj)return false;const L=G.tm[p.t].ln||setLines(p.t);return L.f.includes(p.id)||L.d.includes(p.id)};
+function carDay(){ // one day; returns your game line, or null
+  const p=carP(),c=G.car,t0=p.t,was=inLine(),g=day(),mo=c.mo;c.mo=null;c.en=Math.min(100,c.en+6);let out=null;
+  if(g){const side=g.h===t0?0:1,win=g.s[side]>g.s[1-side];let G1=0,A1=0;for(const x of g.goals[side]){if(x[0]===p.id)G1++;else if(x.includes(p.id))A1++}
+    out={t:t0,h:g.h,a:g.a,s:g.s,ot:g.ot,win,g:G1,as:A1,played:was,po:g.po};
+    if(was){c.en=Math.max(0,c.en-13);c.tp=Math.min(3,c.tp+1);const n=G1+A1;rel(n*.5-(n?0:.2)+(win?.15:-.15),win?.25:-.1,n>=3?1.5:n?.15:-.1);c.log.unshift([n,win?1:0]);c.log.length=Math.min(c.log.length,10);
+      if(p.c)c.cash+=p.c.a/84+Math.pow(c.rel.fans/100,2)*Math.max(0,ovr(p)-68)*.0022}
+    c.last=out}
+  if(p.t===t0&&c.rel.team<15&&G.phase==='reg'&&G.day%8===0&&R()<.35){const l=tradeAsk();if(l.length){const o=l[0];if(!legal(t0,o.t,[{p:p.id}],o.b)){exec(t0,o.t,[{p:p.id}],o.b);p.s='N';autoRoster(t0);autoRoster(o.t)}}}
+  if(p.t!==t0&&p.t>=0){freshStart();c.traded=[t0,p.t];news(`You have been traded to ${name(p.t)}.`,[p.t],1)}
+  carSync();return out}
+function tradeAsk(){const p=carP(),out=[];if(!tradeOpen()||!p.c)return out;for(const t of shuffle(TEAMS.map(t=>t.i))){if(t===p.t||blocks(p,t))continue;for(let i=0;i<4;i++){const b=pack(t,Math.max(2,tv(p,t)),p.t);if(b&&!legal(p.t,t,[{p:p.id}],b)){out.push({t,b,line:lineFor(p,t)});break}}if(out.length>=4)break}return out}
+function tradeGo(o){const p=carP(),f=p.t;if(legal(f,o.t,[{p:p.id}],o.b))return false;exec(f,o.t,[{p:p.id}],o.b);p.s='N';autoRoster(f);if(G.phase==='reg')autoRoster(o.t);freshStart();G.car.rel.media=clamp(G.car.rel.media-8,0,100);carSync();return true}
+const rankOf=t=>G.rank[t];
+function careerTotals(){const p=carP(),l=[...(p.st[0]&&!(p.h[0]&&p.h[0][0]===G.year)?[[0,0,...p.st]]:[]),...p.h];return [2,3,4].map(i=>l.reduce((s,h)=>s+h[i],0))}
+function carOff(){startDraft();while(G.phase==='draft')draftPick();const p=carP();if(p.c.y===1&&!p.nx)carExtend()}
+function carMarketOpen(){endResign();G.car.ext=null;if(carP().s==='F')carMarket()}
+function carNext(){for(let i=0;i<10;i++)faDay();endFA();const p=carP();p.s='N';autoRoster(p.t);G.car.tp=3;carSync()}
+
 /* ---------- staff and jobs ---------- */
 function coachPool(){if(!G.cp||G.cpy!==G.year){G.cp=Array.from({length:6},mkCoach);G.cpy=G.year}return G.cp}
 function hire(i){const c=coachPool().splice(i,1)[0];news(`${name(G.me)} fire ${G.tm[G.me].coach.n} and hire ${c.n}.`,[G.me],1);G.tm[G.me].coach=c;G.own=clamp(G.own-3,0,100);dirty(G.me)}
 function switchTeam(t){G.tm[G.me].manual=0;G.tm[G.me].want=null;G.me=t;G.own=58;G.fired=false;G.offers=[];G.block=[];news(`${name(t)} hire you as general manager.`,[t],1);dirty(t)}
 function load(s){G=s;byId=new Map(G.ps.map(p=>[p.id,p]));return G}
 
-const E={outlook,afterDeal,spaceNow,shop,fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
+const E={rankOf,careerTotals,newCareer,carP,carSync,carSign,haggle,rel,train,gameToday,inLine,carDay,tradeAsk,tradeGo,carOff,carMarketOpen,carNext,focus,isMe,outlook,afterDeal,spaceNow,shop,fixCap,report,scouted,cut,pack,get G(){return G},TEAMS,P,ovr,isF,grp,market,tv,pv,hit,capUsed,space,cap,floor,team,nhl,bestLines,setLines,rate,power,dirty,order,standingRank,gp,pts,autoRoster,problems,dateOf,deadline,newGame,day,roundsWon,startDraft,draftPick,draftTo,pk,seen,scoutP,expiring,wants,likes,feel,maxY,offerDeal,endResign,bid,faDay,endFA,buyout,doBuyout,sendDown,callUp,toIR,needsWaivers,uf,legal,judge,propose,sweeten,pkName,av,answer,tradeOpen,blocks,coachPool,hire,switchTeam,load,name,minOf,capOf,contracts,news,rankTeams,bury,field16};
 if(typeof module!=='undefined')module.exports=E;else root.E=E;
 })(typeof window!=='undefined'?window:globalThis);
