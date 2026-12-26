@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Crease vision trainer</title>
+<meta name="claude:search" content="Ice hockey goalie trainer with reaction drills, stick blade reading, puck tracking, rink scanning, guided visualization and a film room. You face simulated shooters from inside the net and tap where the puck is going, study recent NHL goals on a rink map, and test yourself on your own video. Blue and red rink styling. Also a goaltender reaction game or shot reading simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div><h1>Crease vision</h1><nav aria-label="Sections"><a href="#train">Drills</a><a href="#blade">Blade lab</a><a href="#film">Film room</a><a href="#visualize">Visualize</a><a href="#progress">Progress</a></nav></div></header>
+<main>
+<section id="v-train">
+  <div class="drills" id="drills" role="group" aria-label="Drill"></div>
+  <div class="play"><div>
+    <div class="stage" id="stage"><canvas id="cv" aria-label="View from the crease"></canvas><div id="rinkStage" hidden></div><div class="over" id="over"></div></div>
+    <div class="hud" id="hud"></div><p id="say" role="status"></p>
+  </div>
+  <div class="stackd">
+    <div class="stackd" style="gap:6px"><b>Shot speed</b><div class="row" id="levels" role="group" aria-label="Level"></div><small id="lvlNote"></small></div>
+    <div class="stackd" style="gap:6px"><b>You catch with your</b><div class="row" id="catches" role="group" aria-label="Catching hand"><button data-c="L">Left hand</button><button data-c="R">Right hand</button></div></div>
+    <div class="row"><button id="sound" aria-pressed="false">Sound</button><button id="stop" hidden>End drill</button></div>
+    <small>Tap the net, or use keys: Q and A for your left side high and low, P and L for your right side, space for five-hole.</small>
+  </div></div>
+</section>
+<section id="v-blade" hidden>
+  <div class="head"><h2>The blade tells you before the puck does</h2><p>Move the blade and watch where the puck goes. Angles are exaggerated so you can learn the shapes. On the ice the differences are smaller.</p></div>
+  <div class="cols"><div class="stackd"><div class="stage"><canvas id="labBlade" aria-label="Close view of the stick blade"></canvas></div><div class="stage"><canvas id="labNet" aria-label="Where the puck goes"></canvas></div></div>
+  <div class="stackd">
+    <label for="loft"><span>Blade face: <span id="loftT"></span></span><input id="loft" type="range" min="-22" max="46" value="32"></label>
+    <label for="yaw"><span>Face points: <span id="yawT"></span></span><input id="yaw" type="range" min="-34" max="34" value="-24"></label>
+    <div class="fields"><label for="spot">Puck sits on<select id="spot"><option value=".25">The heel</option><option value=".5" selected>The middle</option><option value=".75">The toe</option></select></label>
+    <label for="hand">Shooter<select id="hand"><option value="R">Shoots right</option><option value="L">Shoots left</option></select></label>
+    <label for="stype">Shot<select id="stype"><option value="wrist">Wrist</option><option value="snap">Snap</option><option value="slap">Slap</option><option value="backhand">Backhand</option></select></label></div>
+    <button class="go" id="shoot">Take the shot</button><p id="labSay"></p>
+    <h3>Read it in this order</h3>
+    <ol><li><b>Hand.</b> A right shot’s blade is on your left. Square up to the puck, not the body.</li><li><b>Puck on the blade.</b> Toe usually means a snap or a drag. Heel to middle suits a longer wrist shot. Off the blade means no shot yet.</li><li><b>Face.</b> You see the hitting face tip up: think high. The top edge rolls over the puck: think low.</li><li><b>Hands and weight.</b> Hands pushed ahead tend to keep it down. Weight onto the front foot means it is coming now.</li><li><b>Release.</b> The blade finishes toward the target. By then you should already be moving.</li></ol>
+    <p class="soft">These are tendencies. Good shooters change the angle late or hide the blade, so hold your edges until release.</p>
+  </div></div>
+</section>
+<section id="v-film" hidden>
+  <div class="head"><h2>Read real goals, then watch them</h2><p id="filmIntro"></p></div>
+  <div class="cols"><div class="stackd"><div id="map"></div><div class="row" id="replayCtl" hidden></div><p class="soft">You are at the bottom, looking out. Red is the shooting spot.</p></div>
+  <div class="stackd"><div class="row"><button id="prev">Previous</button><button id="next">Next play</button><select id="ftype" aria-label="Shot type"><option value="">All shots</option></select></div>
+    <h3 id="pTitle"></h3><p id="pSub" class="soft"></p><p id="pQ"></p><div class="row" id="pA"></div><div id="pFacts" class="stackd" hidden></div></div></div>
+  <div class="part stackd"><h3>Test yourself on your own video</h3><p>Open game or practice film. It stays on your device. Step to the frame where the puck leaves the blade and mark it. The test plays up to that frame, then goes dark so you have to call the shot.</p>
+    <div class="cols"><div class="stackd"><div class="stage" id="vStage" style="aspect-ratio:auto"><video id="vid" playsinline muted controls></video><div class="over" id="vOver" hidden></div></div>
+      <div class="row"><button id="fb">Back 1 frame</button><button id="ff">Forward 1 frame</button><button data-r=".25">¼ speed</button><button data-r=".5">½ speed</button><button data-r="1">Full speed</button></div></div>
+      <div class="stackd"><label class="file" for="vfile">Choose video<input id="vfile" type="file" accept="video/*"></label><div class="row"><button id="mark" disabled>Mark release here</button><button id="test" class="go" disabled>Test me</button></div><p id="vSay" class="soft">No video open yet.</p></div></div></div>
+  <div class="part cols"><div class="stackd"><h3>How often each shot type scored</h3><div class="bars" id="byType"></div></div><div class="stackd"><h3>How often each distance scored</h3><div class="bars" id="byDist"></div></div></div>
+  <p class="soft" id="src" style="margin-top:16px"></p>
+</section>
+<section id="v-visualize" hidden>
+  <div class="head"><h2>See the save before you make it</h2><p>Sit up in your stance or put your gear on. Picture everything through your own eyes, at game speed.</p></div>
+  <div class="cols"><div class="stackd"><div class="sess"><div class="ring" id="ring">Ready</div><p id="cue"></p><span id="left"></span></div><div class="row"><button class="go" id="vgo">Begin</button><button id="voice" aria-pressed="false">Read aloud</button></div></div><div class="list" id="sessions"></div></div>
+</section>
+<section id="v-progress" hidden>
+  <div class="head"><h2>Where you get beat</h2><p id="pgSub"></p></div>
+  <div class="cols"><div class="stackd"><div class="stage"><canvas id="pgNet" aria-label="Save percentage by zone"></canvas></div></div><div class="stackd"><h3>Recent sessions</h3><div class="list" id="hist"></div></div></div>
+  <div class="part stackd"><h3>Blade notes from film</h3><p id="tagSum"></p><div class="list" id="tags"></div></div>
+  <div class="row" style="margin-top:28px"><button id="wipe">Clear my progress</button></div><p class="soft" style="margin-top:8px">Progress is saved in this browser only.</p>
+</section>
+</main>
+<script src="plays.js"></script><script src="scene.js"></script><script src="app.js"></script></body></html>
