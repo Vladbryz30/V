@@ -1,23 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Crease vision trainer</title>
-<meta name="claude:search" content="Ice hockey goalie trainer with reaction drills, stick blade reading, puck tracking, rink scanning, guided visualization and a film room. You face simulated shooters from inside the net and tap where the puck is going, study recent NHL goals on a rink map, and test yourself on your own video. Blue and red rink styling. Also a goaltender reaction game or shot reading simulator.">
+<meta name="claude:search" content="Ice hockey goalie trainer with reaction drills, stick blade reading, puck tracking, rink scanning, guided visualization and a film room. You face simulated shooters from inside the net and tap where the puck is going, study recent NHL goals on a rink map, and test yourself on your own video. A 3D arena view with a dark, minimal interface. Also a goaltender reaction game or shot reading simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><div><h1>Crease vision</h1><nav aria-label="Sections"><a href="#train">Drills</a><a href="#blade">Blade lab</a><a href="#film">Film room</a><a href="#visualize">Visualize</a><a href="#progress">Progress</a></nav></div></header>
 <main>
 <section id="v-train">
   <div class="drills" id="drills" role="group" aria-label="Drill"></div>
-  <div class="play"><div>
-    <div class="stage" id="stage"><canvas id="cv" aria-label="View from the crease"></canvas><div id="rinkStage" hidden></div><div class="over" id="over"></div></div>
-    <div class="hud" id="hud"></div><p id="say" role="status"></p>
+  <div class="stage big" id="stage"><canvas id="cv" aria-label="View from the crease"></canvas><div id="rinkStage" hidden></div><div class="hud" id="hud"></div><div class="over" id="over"></div></div>
+  <div class="under"><p id="say" role="status"></p><button id="stop" hidden>End drill</button></div>
+  <div class="set">
+    <div><b>Level</b><div class="seg" id="levels" role="group" aria-label="Level"></div><small id="lvlNote"></small></div>
+    <div><b>Catching hand</b><div class="seg" id="catches" role="group" aria-label="Catching hand"><button data-c="L">Left</button><button data-c="R">Right</button></div></div>
+    <div><b>Audio</b><div class="seg"><button id="sound" aria-pressed="false">Sound</button></div></div>
+    <small class="keys">Tap the net, or use keys: Q and A for your left side high and low, P and L for your right side, space for five-hole.</small>
   </div>
-  <div class="stackd">
-    <div class="stackd" style="gap:6px"><b>Shot speed</b><div class="row" id="levels" role="group" aria-label="Level"></div><small id="lvlNote"></small></div>
-    <div class="stackd" style="gap:6px"><b>You catch with your</b><div class="row" id="catches" role="group" aria-label="Catching hand"><button data-c="L">Left hand</button><button data-c="R">Right hand</button></div></div>
-    <div class="row"><button id="sound" aria-pressed="false">Sound</button><button id="stop" hidden>End drill</button></div>
-    <small>Tap the net, or use keys: Q and A for your left side high and low, P and L for your right side, space for five-hole.</small>
-  </div></div>
 </section>
 <section id="v-blade" hidden>
   <div class="head"><h2>The blade tells you before the puck does</h2><p>Move the blade and watch where the puck goes. Angles are exaggerated so you can learn the shapes. On the ice the differences are smaller.</p></div>
@@ -57,4 +55,4 @@
   <div class="row" style="margin-top:28px"><button id="wipe">Clear my progress</button></div><p class="soft" style="margin-top:8px">Progress is saved in this browser only.</p>
 </section>
 </main>
-<script src="plays.js"></script><script src="scene.js"></script><script src="app.js"></script></body></html>
+<script src="plays.js"></script><script src="scene.js"></script><script src="vendor/three.min.js"></script><script src="view3d.js"></script><script src="app.js"></script></body></html>

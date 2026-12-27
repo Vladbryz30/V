@@ -12,3 +12,6 @@ Refresh the NHL plays with `python3 tools/fetch_plays.py LAST_GAME_ID [GAMES] [P
 
 The NHL feed has shot location and type but no blade position or net placement. Blade cues in the drills are
 simulated and exaggerated. In the film room you log what you see in the clip.
+
+`view3d.js` renders the arena with three.js (r160, MIT, in `vendor/`). On slow devices it lowers resolution, then turns off
+reflections, then falls back to the 2D view in `scene.js`.

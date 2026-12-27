@@ -169,7 +169,7 @@ function drawShooter(g, c, s, t) {
   const sh = k => P(k * .27 + off, 1.43, -.12);
   path(g, [P(-.21, .82), P(.21, .82), P(.33 + off, 1.45, -.1), P(.16 + off, 1.56, -.1), P(-.16 + off, 1.56, -.1), P(-.33 + off, 1.45, -.1)].map(p => proj(c, p)), '#cf202e', '#a9152a', 2);
   path(g, [P(-.225, .9), P(.225, .9), P(.245, 1.0), P(-.245, 1.0)].map(p => proj(c, p)), '#f4f6f8');
-  const nq = proj(c, P(off * .6, 1.17, -.2)); g.fillStyle = '#f4f6f8'; g.font = `800 ${.26 * nq.s}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillText(s.hand === 'R' ? '19' : '91', nq.x, nq.y);
+  const nq = proj(c, P(off * .6, 1.17, -.2)); g.fillStyle = '#f4f6f8'; g.font = `800 ${.26 * nq.s}px Archivo,sans-serif`; g.textAlign = 'center'; g.fillText(s.hand === 'R' ? '19' : '91', nq.x, nq.y);
   limb(g, c, [sh(-side), P(-side * .36, 1.18, -.25), hi], .14, '#b81a2c'); limb(g, c, [sh(side), P(side * .43, 1.14, -.2), lo], .14, '#cf202e');
   const hd = proj(c, P(off * 1.3, 1.7, -.2)); g.fillStyle = '#e2ae8d'; g.beginPath(); g.ellipse(hd.x, hd.y + .03 * hd.s, .095 * hd.s, .125 * hd.s, 0, 0, 7); g.fill();
   g.fillStyle = '#cf202e'; g.beginPath(); g.ellipse(hd.x, hd.y - .02 * hd.s, .128 * hd.s, .135 * hd.s, 0, Math.PI, 0); g.fill();
@@ -184,7 +184,7 @@ function drawScreener(g, c, m, t) {
   for (const k of [-1, 1]) { limb(g, c, [P(k * .14, .85), P(k * .24, .45), P(k * .27, .08)], .22, '#e9edf0'); limb(g, c, [P(k * .27, .05), P(k * .33, .04)], .1, '#15181d'); }
   path(g, [P(-.25, .78), P(.25, .78), P(.36, 1.42), P(.14, 1.55), P(-.14, 1.55), P(-.36, 1.42)].map(p => proj(c, p)), '#1c63c9', '#1450b8', 3);
   limb(g, c, [P(-.32, 1.38), P(-.46, 1.05), P(-.3, .85)], .16, '#1657b4'); limb(g, c, [P(.32, 1.38), P(.46, 1.05), P(.3, .85)], .16, '#1657b4');
-  const q = proj(c, P(0, 1.1)); g.fillStyle = '#fff'; g.font = `800 ${.34 * q.s}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; g.fillText(m.n, q.x, q.y + .1 * q.s);
+  const q = proj(c, P(0, 1.1)); g.fillStyle = '#fff'; g.font = `800 ${.34 * q.s}px Archivo,sans-serif`; g.textAlign = 'center'; g.fillText(m.n, q.x, q.y + .1 * q.s);
   const h = proj(c, P(0, 1.7)); g.fillStyle = '#1657b4'; g.beginPath(); g.ellipse(h.x, h.y, .135 * h.s, .155 * h.s, 0, 0, 7); g.fill();
   if (m.stick) { limb(g, c, [P(.3, .85), m.stick], .035, '#20242b'); limb(g, c, [m.stick, { ...m.stick, x: m.stick.x - .28 }], .07, '#20242b'); }
 }

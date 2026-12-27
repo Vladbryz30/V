@@ -23,7 +23,7 @@ function beep(f, d = .08, v = .12) {
 }
 
 /* ---------- drills ---------- */
-const LEVELS = [['Rookie', 900], ['Junior', 650], ['College', 480], ['Pro', 330], ['Adaptive', 0]];
+const LEVELS = [['Rookie', 900], ['Junior', 650], ['College', 480], ['Pro', 330], ['Adaptive', 0], ['NHL', 220]], ORDER = [0, 1, 2, 3, 5, 4];
 const DRILLS = {
   shots: { name: 'Live shots', n: 10, unit: 'saves', about: 'A shooter comes in and lets it go. Read the blade, then tap where the puck will cross before it gets there.' },
   read: { name: 'Blade read', n: 10, unit: 'reads', about: 'Your view narrows to the stick. At release everything goes dark. Call the spot from the blade alone.' },
@@ -41,17 +41,18 @@ const wait = (ms, r) => new Promise(ok => { const t = setTimeout(() => ok(r === 
 
 function menus() {
   $('drills').innerHTML = Object.entries(DRILLS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === drill}">${d.name}</button>`).join('');
-  $('levels').innerHTML = LEVELS.map((l, i) => `<button data-l="${i}" aria-pressed="${i === lvl()}">${l[0]}</button>`).join('');
+  $('levels').innerHTML = ORDER.map(i => `<button data-l="${i}" aria-pressed="${i === lvl()}">${LEVELS[i][0]}</button>`).join('');
   $('lvlNote').textContent = lvl() === 4 ? 'Speeds up when you save, slows down when you miss.' : `The puck reaches you in ${(LEVELS[lvl()][1] / 1000).toFixed(2)} seconds, about ${Math.round(7.4 / LEVELS[lvl()][1] * 1000 * 2.237)} mph.`;
   $('drills').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' }); press($('catches'), b => b.dataset.c === store.catches); $('sound').setAttribute('aria-pressed', store.sound); $('sound').textContent = store.sound ? 'Sound on' : 'Sound off';
 }
-let idle = makeShot({ zone: 'RH', type: 'wrist', hand: 'R', x: -.4, z: 6.4, noise: 0, spot: .5 });
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let idleRaf = 0;
+const idle = makeShot({ zone: 'RH', type: 'wrist', hand: 'R', x: -.4, z: 6.4, noise: 0, spot: .5 }); idle.drift = 0;
 function intro() {
-  endRun(); $('rinkStage').hidden = true; cv.hidden = false; drawWide(fit(cv), idle, -120, { catches: store.catches });
+  endRun(); $('rinkStage').hidden = true; cv.hidden = false; const t0 = performance.now() + 60000, live = now => { drawWide(fit(cv), idle, now - t0, { catches: store.catches }); if (!calm) idleRaf = requestAnimationFrame(live); }; live(performance.now());
   over.hidden = false; over.innerHTML = `<h3>${DRILLS[drill].name}</h3><p>${DRILLS[drill].about}</p><button class="go" id="start">Start</button>`;
   $('start').onclick = start; $('hud').innerHTML = `<span><b>${DRILLS[drill].n}</b>${['track', 'scan'].includes(drill) ? 'rounds' : 'shots'}</span>`; say('');
 }
-function endRun() { if (run) { run.timers.forEach(clearTimeout); cancelAnimationFrame(run.raf); } run = null; $('stop').hidden = true; }
+function endRun() { cancelAnimationFrame(idleRaf); if (run) { run.timers.forEach(clearTimeout); cancelAnimationFrame(run.raf); } run = null; $('stop').hidden = true; }
 function start() {
   endRun(); over.hidden = true; say(''); document.activeElement?.blur();
   const r = run = { d: drill, i: 0, hit: 0, of: 0, times: [], timers: [], level: lvl(), onTap: null, key: null }; $('stop').hidden = false;
@@ -77,7 +78,7 @@ function cueText(s) {
   const honest = (s.loft > 14) === ZONES[s.zone].high && Math.sign(Math.abs(s.yaw) < 11 ? 0 : s.yaw) === ZONES[s.zone].side;
   return `${face} and ${aim}${honest || s.tip ? '' : ', a disguised release'}.`;
 }
-const NOISE = [.1, .3, .55, .85, .4];
+const NOISE = [.1, .3, .55, .85, .4, .9];
 
 async function shotsRun(r) {
   const n = DRILLS[r.d].n;
@@ -137,7 +138,7 @@ function oneShot(r, s) {
 }
 
 async function lightsRun(r) {
-  const limit = [1100, 850, 650, 500, 750][lvl()], g0 = z => { const g = fit(cv); drawWide(g, null, 0, { catches: store.catches }); return g; };
+  const limit = [1100, 850, 650, 500, 750, 430][lvl()], g0 = z => { const g = fit(cv); drawWide(g, null, 0, { catches: store.catches }); return g; };
   let last = '';
   for (; r.i < DRILLS.lights.n; r.i++) {
     hud(r); g0(); r.onTap = null; if (!await wait(rnd(600, 1900), r)) return;
@@ -156,7 +157,7 @@ async function lightsRun(r) {
 }
 
 async function trackRun(r) {
-  const [k, n, v] = [[2, 7, 150], [3, 8, 190], [4, 10, 230], [5, 12, 280], [3, 9, 210]][lvl()], R = 27;
+  const [k, n, v] = [[2, 7, 150], [3, 8, 190], [4, 10, 230], [5, 12, 280], [3, 9, 210], [5, 13, 330]][lvl()], R = 27;
   for (; r.i < DRILLS.track.n; r.i++) {
     hud(r); const ps = [];
     while (ps.length < n) { const p = { x: rnd(60, 940), y: rnd(60, 540) }; if (ps.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 85)) { const a = rnd(0, 6.28); ps.push({ ...p, vx: Math.cos(a) * v, vy: Math.sin(a) * v, hit: ps.length < k }); } }
@@ -188,11 +189,11 @@ async function trackRun(r) {
 
 /* rink map: goal at the bottom, coordinates in feet (NHL x toward the net at 89, y across) */
 const RX = y => 42.5 + y, RY = x => x - 25;
-const rink = (inner, id = '') => `<svg ${id && `id="${id}"`} class="rink" viewBox="-.6 0 86.2 76.6" role="img" aria-label="Offensive zone seen from above"><rect width="85" height="120" y="-44" rx="26" fill="#fbfdfe" stroke="#1450b8" stroke-width=".7"/><path d="M0 .6H85" stroke="#1450b8" stroke-width="1.2"/><path d="M4 64H81" stroke="#cf202e" stroke-width=".4"/><path d="M34.5 64V60A8.4 8.4 0 0 0 50.5 60V64Z" transform="matrix(1 0 0 -1 0 124)" fill="none"/><path d="M36.5 64V60A6 6 0 0 1 48.5 60V64Z" fill="#bfe0f5" stroke="#cf202e" stroke-width=".35"/><rect x="39.5" y="64" width="6" height="3.4" rx="1" fill="#e8edf2" stroke="#cf202e" stroke-width=".5"/>${[-22, 22].map(y => `<circle cx="${RX(y)}" cy="44" r="15" fill="none" stroke="#cf202e" stroke-width=".35"/><circle cx="${RX(y)}" cy="44" r="1" fill="#cf202e"/>`).join('')}${inner}</svg>`;
+const rink = (inner, id = '') => `<svg ${id && `id="${id}"`} class="rink" viewBox="-.6 0 86.2 76.6" role="img" aria-label="Offensive zone seen from above"><rect width="85" height="120" y="-44" rx="26" fill="#f4f8fa" stroke="#2a323c" stroke-width=".7"/><path d="M0 .6H85" stroke="#1450b8" stroke-width="1.2"/><path d="M4 64H81" stroke="#cf202e" stroke-width=".4"/><path d="M34.5 64V60A8.4 8.4 0 0 0 50.5 60V64Z" transform="matrix(1 0 0 -1 0 124)" fill="none"/><path d="M36.5 64V60A6 6 0 0 1 48.5 60V64Z" fill="#bfe0f5" stroke="#cf202e" stroke-width=".35"/><rect x="39.5" y="64" width="6" height="3.4" rx="1" fill="#e8edf2" stroke="#cf202e" stroke-width=".5"/>${[-22, 22].map(y => `<circle cx="${RX(y)}" cy="44" r="15" fill="none" stroke="#cf202e" stroke-width=".35"/><circle cx="${RX(y)}" cy="44" r="1" fill="#cf202e"/>`).join('')}${inner}</svg>`;
 const man = (p, fill, t = '') => `<circle cx="${RX(p.y)}" cy="${RY(p.x)}" r="2.3" fill="${fill}" stroke="#fff" stroke-width=".5"/><text x="${RX(p.y)}" y="${RY(p.x) + 1}" font-size="2.8" font-weight="700" fill="#fff" text-anchor="middle">${esc(t)}</text>`;
 
 async function scanRun(r) {
-  const n = [2, 3, 4, 5, 3][lvl()], look = [2000, 1500, 1100, 800, 1200][lvl()], box = $('rinkStage'); cv.hidden = true; box.hidden = false; box.style.height = '100%';
+  const n = [2, 3, 4, 5, 3, 5][lvl()], look = [2000, 1500, 1100, 800, 1200, 600][lvl()], box = $('rinkStage'); cv.hidden = true; box.hidden = false; box.style.height = '100%';
   const show = (h) => { box.innerHTML = rink(h); box.firstChild.style.maxHeight = '100%'; };
   for (; r.i < DRILLS.scan.n; r.i++) {
     hud(r); show(''); say('Eyes up.'); if (!await wait(1100, r)) return;
@@ -326,7 +327,7 @@ $('vgo').onclick = () => {
 /* ---------- progress ---------- */
 function progress() {
   const g = fit($('pgNet')); drawWide(g, null, 0, { catches: store.catches }); const rows = ZIDS.map(z => [z, ...(store.zones[z] || [0, 0])]), seen = rows.filter(r => r[2] >= 5).sort((a, b) => a[1] / a[2] - b[1] / b[2]);
-  for (const [z, a, b] of rows) { const x = zoneBox(z), worst = seen[0]?.[0] === z && a < b; drawZone(g, z, worst ? '#cf202e' : '#1450b8', 'rgba(255,255,255,.88)'); g.fillStyle = worst ? '#cf202e' : '#0d1b38'; g.textAlign = 'center'; g.font = '800 58px "Barlow Condensed",sans-serif'; g.fillText(pct(a, b), x[0] + x[2] / 2, x[1] + x[3] / 2 + 12); g.font = '600 24px Barlow,sans-serif'; g.fillText(`${a} of ${b}`, x[0] + x[2] / 2, x[1] + x[3] / 2 + 46); }
+  for (const [z, a, b] of rows) { const x = zoneBox(z), worst = seen[0]?.[0] === z && a < b; drawZone(g, z, worst ? '#ff5a66' : 'rgba(255,255,255,.35)', 'rgba(9,12,16,.84)'); g.fillStyle = worst ? '#ff8a92' : '#fff'; g.textAlign = 'center'; g.font = '800 58px Archivo,sans-serif'; g.fillText(pct(a, b), x[0] + x[2] / 2, x[1] + x[3] / 2 + 12); g.font = '600 24px Archivo,sans-serif'; g.fillText(`${a} of ${b}`, x[0] + x[2] / 2, x[1] + x[3] / 2 + 46); }
   $('pgSub').textContent = seen.length ? `Your weakest spot is ${zoneName(seen[0][0])}. Try it in the blade lab, then run Blade read.` : 'Face at least five shots to a spot and your weakest one shows here.';
   $('hist').innerHTML = store.runs.slice(-8).reverse().map(r => `<div><b>${r.d === 'viz' ? esc(r.name) : DRILLS[r.d]?.name}</b><span class="soft">${new Date(r.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${r.d === 'viz' ? '. Visualization' : `. ${r.hit} of ${r.of} ${DRILLS[r.d]?.unit}, ${LEVELS[r.level]?.[0]}${r.ms ? `, ${r.ms} ms` : ''}`}</span></div>`).join('') || '<p>No sessions yet. Run a drill and it will show here.</p>';
   const T = store.tags, called = T.filter(t => t.call), rate = (f, hi) => { const a = T.filter(t => t.face === f); return [a.filter(t => (ZONES[t.real]?.high || false) === hi).length, a.length]; }, o = rate('open', true), c = rate('closed', false);
