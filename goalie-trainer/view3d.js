@@ -31,12 +31,13 @@
   }, 5, 11);
 
   /* ---- light ---- */
-  { // arena light banks, baked to an environment map for reflections
+  const bakeLight = () => { // arena light banks, baked to an environment map for reflections
     const s = new T.Scene(), box = new T.Mesh(new T.BoxGeometry(40, 20, 40), new T.MeshBasicMaterial({ color: '#1b222b', side: T.BackSide })); s.add(box);
     const ice = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ color: '#7f8b94' })); ice.rotation.x = -Math.PI / 2; ice.position.y = -6; s.add(ice);
     for (const x of [-9, -3, 3, 9]) for (const z of [-12, -4, 4, 12]) { const l = new T.Mesh(new T.BoxGeometry(3.4, .2, 1.4), new T.MeshBasicMaterial({ color: new T.Color(9, 9.2, 9.6) })); l.position.set(x, 9, z); s.add(l); }
     const p = new T.PMREMGenerator(R); scene.environment = p.fromScene(s, .03).texture; p.dispose();
-  }
+  };
+  bakeLight();
   scene.add(new T.HemisphereLight('#f4f8ff', '#b9c9d6', .75));
   const sun = new T.DirectionalLight('#fffaf2', 2.1); sun.position.set(-3.5, 15, 1); sun.target.position.set(0, 0, -4.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 8, bottom: -8, near: 2, far: 26 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; sun.shadow.radius = 5; scene.add(sun, sun.target);
@@ -192,10 +193,23 @@
   }
 
   /* ---- drawing ---- */
-  // When frames run slow: drop resolution, then reflections, then fall back to the 2D view.
-  let dead = false, q = 1, slow = 0, lastT = 0, reflect = true;
-  const tune = () => { const n = performance.now(), d = n - lastT; lastT = n; if (d < 4 || d > 1500) return; slow = Math.max(0, slow + (d > 27 ? 1 : -.5)); if (d > 120) slow += 6; if (slow > 25) { slow = 0; if (q > .55) q *= .78; else if (reflect) reflect = false; else if (d > 60) dead = true; } };
+  // Lower the detail only when animation is really slow: average 40 back-to-back frames, ignoring pauses between
+  // drawings. 30 fps (phones in low-power mode) counts as fine. The 2D view is a last resort for devices with no
+  // working graphics chip: under 8 fps, three times in a row, with all detail already off.
+  let step = 0, dead = false, lostAt = 0, lastT = 0, sum = 0, count = 0, hopeless = 0;
+  const STEPS = [[1, true], [.8, true], [.8, false], [.6, false], [.45, false]];
+  function tune(now) {
+    const d = now - lastT; if (d <= 0) return; lastT = now; if (d > 400) { sum = count = 0; return; }
+    sum += d; if (++count < 40) return; const avg = sum / count; sum = count = 0;
+    if (avg > 42 && step < STEPS.length - 1) step++; else if (step === STEPS.length - 1 && avg > 125) { if (++hopeless > 2) dead = true; } else hopeless = 0;
+  }
+  // The browser can take the graphics context away, often after switching apps. Hold the last picture, then resume.
+  R.domElement.addEventListener('webglcontextlost', () => { lostAt = performance.now(); });
+  R.domElement.addEventListener('webglcontextrestored', () => { lostAt = 0; bakeLight(); });
+  const flat2d = () => dead || (lostAt && performance.now() - lostAt > 4000);
+  window.VIEW3D = { tune, get state() { return { step, dead, lost: !!lostAt }; } };
   function render(g, c) {
+    const [q, reflect] = STEPS[step];
     const w = Math.round(g.canvas.width * q), h = Math.round(g.canvas.height * q), el = R.domElement; if (el.width !== w || el.height !== h) R.setSize(w, h, false);
     cam.position.set(c.x, c.y, -c.z); const n = .25, far = 110, k = n / c.f; cam.projectionMatrix.makePerspective(-c.cx * k, (W - c.cx) * k, c.cy * k, -(H - c.cy) * k, n, far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     R.shadowMap.needsUpdate = true; R.clear();
@@ -207,14 +221,13 @@
   let vig;
   const vignette = g => { if (!vig) { vig = document.createElement('canvas'); vig.width = 500; vig.height = 300; const c = vig.getContext('2d'), r = c.createRadialGradient(250, 130, 120, 250, 150, 330); r.addColorStop(0, 'rgba(3,6,12,0)'); r.addColorStop(1, 'rgba(3,6,12,.42)'); c.fillStyle = r; c.fillRect(0, 0, 500, 300); } g.drawImage(vig, 0, 0, W, H); };
   const wide2d = drawWide, focus2d = drawFocus;
-  R.domElement.addEventListener('webglcontextlost', () => { dead = true; });
   drawWide = (g, s, t, o = {}) => {
-    if (dead) return wide2d(g, s, t, o); tune(); hideAll(); frame.visible = gear.visible = true;
+    if (flat2d()) return wide2d(g, s, t, o); if (lostAt) return; tune(document.timeline.currentTime); hideAll(); frame.visible = gear.visible = true;
     if (s && !o.hide) { poseShooter(s, t); setPuck(s, t); (s.traffic || []).forEach((m, i) => { const hd = poseScreen(screens[i], m, t); if (m.stick) { tipStick.g.visible = true; tipStick.pose({ x: m.stick.x - .02, y: Math.max(0, m.stick.y - .04), z: m.stick.z + .05, yaw: 0, loft: 8, d: -1 }, hd); } }); }
     poseGoalie(o.zone, o.k || 0, o.catches || 'L'); render(g, WIDE); vignette(g);
   };
   drawFocus = (g, s, t) => {
-    if (dead) return focus2d(g, s, t); tune(); hideAll(); frame.visible = gear.visible = false; poseShooter(s, t); setPuck(s, t);
+    if (flat2d()) return focus2d(g, s, t); if (lostAt) return; tune(document.timeline.currentTime); hideAll(); frame.visible = gear.visible = false; poseShooter(s, t); setPuck(s, t);
     const p = bladeAt(s, Math.min(t, 0)); render(g, focusCam({ x: p.x, y: 0, z: p.z })); vignette(g);
   };
 })();
