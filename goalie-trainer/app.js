@@ -52,10 +52,15 @@ function intro() {
   over.hidden = false; over.innerHTML = `<h3>${DRILLS[drill].name}</h3><p>${DRILLS[drill].about}</p><button class="go" id="start">Start</button>`;
   $('start').onclick = start; $('hud').innerHTML = `<span><b>${DRILLS[drill].n}</b>${['track', 'scan'].includes(drill) ? 'rounds' : 'shots'}</span>`; say('');
 }
-function endRun() { cancelAnimationFrame(idleRaf); if (run) { run.timers.forEach(clearTimeout); cancelAnimationFrame(run.raf); } run = null; $('stop').hidden = true; }
+// Keep the screen on during drills and guided sessions.
+let lock = null, wantLock = false;
+async function awake(on) {
+  wantLock = on; try { if (on && !lock) { const l = await navigator.wakeLock?.request('screen'); if (!l) return; if (!wantLock) return void l.release(); lock = l; l.onrelease = () => { if (lock === l) lock = null; }; } else if (!on && lock) { const l = lock; lock = null; await l.release(); } } catch {}
+}
+function endRun() { cancelAnimationFrame(idleRaf); if (run) { run.timers.forEach(clearTimeout); cancelAnimationFrame(run.raf); } run = null; $('stop').hidden = true; document.body.classList.remove('playing'); awake(false); }
 function start() {
   endRun(); over.hidden = true; say(''); document.activeElement?.blur();
-  const r = run = { d: drill, i: 0, hit: 0, of: 0, times: [], timers: [], level: lvl(), onTap: null, key: null }; $('stop').hidden = false;
+  const r = run = { d: drill, i: 0, hit: 0, of: 0, times: [], timers: [], level: lvl(), onTap: null, key: null }; $('stop').hidden = false; document.body.classList.add('playing'); awake(true);
   if (store.sound) beep(660);
   ({ lights: lightsRun, track: trackRun, scan: scanRun }[drill] || shotsRun)(r);
 }
@@ -310,12 +315,12 @@ const SESS = [
 ];
 let si = 0, vrun = null; const sessLen = s => { const t = s.steps.reduce((a, b) => a + b[0], 0); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 function vizMenu() { $('sessions').innerHTML = SESS.map((s, i) => `<button data-s="${i}" aria-pressed="${i === si}"><b>${s.name}</b><span class="soft">${sessLen(s)}. ${s.steps.find(q => !q[2])[1]}</span></button>`).join(''); }
-function vizStop() { if (vrun) { clearTimeout(vrun.t); vrun = null; } try { speechSynthesis.cancel(); } catch {} $('vgo').textContent = 'Begin'; $('ring').style.transform = ''; $('ring').textContent = 'Ready'; $('cue').textContent = SESS[si].name; $('left').textContent = sessLen(SESS[si]); }
+function vizStop() { if (vrun) { awake(false); clearTimeout(vrun.t); vrun = null; } try { speechSynthesis.cancel(); } catch {} $('vgo').textContent = 'Begin'; $('ring').style.transform = ''; $('ring').textContent = 'Ready'; $('cue').textContent = SESS[si].name; $('left').textContent = sessLen(SESS[si]); }
 let aloud = false; if (!('speechSynthesis' in window)) $('voice').hidden = true;
 $('voice').onclick = () => { aloud = !aloud; $('voice').setAttribute('aria-pressed', aloud); };
 $('sessions').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { si = +b.dataset.s; vizMenu(); vizStop(); } };
 $('vgo').onclick = () => {
-  if (vrun) return vizStop(); const s = SESS[si], v = vrun = { t: 0 }; $('vgo').textContent = 'Stop'; let i = 0;
+  if (vrun) return vizStop(); const s = SESS[si], v = vrun = { t: 0 }; awake(true); $('vgo').textContent = 'Stop'; let i = 0;
   const go = () => {
     if (v !== vrun) return; if (i >= s.steps.length) { store.runs.push({ d: 'viz', name: s.name, t: Date.now() }); save(); vizStop(); $('ring').textContent = 'Done'; $('cue').textContent = 'Take that feeling to the ice.'; return; }
     const [sec, text, br] = s.steps[i++]; $('cue').textContent = text; $('left').textContent = `${i} of ${s.steps.length}`; $('ring').textContent = br === 'in' ? 'In' : br === 'out' ? 'Out' : 'See it';
@@ -345,6 +350,6 @@ function route() {
 }
 addEventListener('hashchange', route);
 let lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; if (!run && !$('v-train').hidden && !over.querySelector('#start')?.textContent.includes('again')) intro(); lab(); if (!$('v-progress').hidden) progress(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && run) intro(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && run) intro(); if (!document.hidden && vrun) awake(true); });
 menus(); vizMenu(); route(); document.fonts?.ready.then(() => { if (!run) route(); });
 }

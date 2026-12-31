@@ -1,6 +1,7 @@
 # Crease vision
 
 A goalie reaction and shot-reading trainer. Plain HTML, CSS and JavaScript with no build step: open `index.html`.
+Hosted over HTTPS it installs as an app and works offline.
 
 - **Drills:** live shots, blade read, traffic and tips, picture then save, quick hands, puck tracking, shoulder check
 - **Blade lab:** move the blade face and see where the puck goes
@@ -15,3 +16,5 @@ simulated and exaggerated. In the film room you log what you see in the clip.
 
 `view3d.js` renders the arena with three.js (r160, MIT, in `vendor/`). When animation is slow it lowers resolution and
 turns off reflections. The 2D view in `scene.js` is only for devices without working WebGL.
+
+After changing any file, run `python3 tools/build_sw.py` so installed copies pick up the update.

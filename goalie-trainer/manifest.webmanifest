@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Crease vision",
+  "short_name": "Crease vision",
+  "description": "Goalie reaction, shot reading and visualization training.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "categories": ["sports", "health"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Blade lab", "url": "./#blade" },
+    { "name": "Visualize", "url": "./#visualize" }
+  ]
+}
